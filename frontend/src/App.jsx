@@ -387,7 +387,7 @@ function App() {
       <div className="map-wrapper">
         <div ref={mapContainer} className="map-container" />
         <StatusBanner data={data} failures={failures} isTestMode={isTestMode} />
-        {comingSoon && <ComingSoon />}
+        {comingSoon && <ComingSoon video={data.video} />}
       </div>
     </div>
   );

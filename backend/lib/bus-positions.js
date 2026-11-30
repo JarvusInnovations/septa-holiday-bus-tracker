@@ -250,6 +250,7 @@ export function getMapData(mode = 'holiday') {
     // No fleet announced yet: the frontend shows a "coming soon" notice instead
     comingSoon: isHoliday && fleet.vehicles.length === 0,
     notice: isHoliday ? activeNotice(fleet, Date.now()) : null,
+    video: isHoliday ? fleet.video : null,
     vehicles: data.vehicles,
     buses: data.buses,
     routes: data.routes,
