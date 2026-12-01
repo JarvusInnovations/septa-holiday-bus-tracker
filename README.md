@@ -74,6 +74,14 @@ Set the `FLEET_FILE` environment variable to load the fleet from somewhere else,
 
 While `vehicles` is empty, the site shows a festive "coming soon" notice over the map instead of tracking anything. Add vehicles to go live; empty the list to go back.
 
+### About video
+
+To offer a video on the coming soon notice, set `video` to a Vimeo link. Visitors see a preview and the player opens when they tap it.
+
+```json
+"video": { "url": "https://vimeo.com/1144887498", "title": "See last year's Festibuses" }
+```
+
 ### Event notice
 
 To show a banner on the map (for example on a night when the whole fleet is on display), set `notice`. The dates are optional; without them the notice shows until you remove it.

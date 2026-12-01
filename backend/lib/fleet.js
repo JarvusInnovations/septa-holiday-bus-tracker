@@ -17,7 +17,7 @@ export const VEHICLE_COLORS = [
   '#26c6da',
 ];
 
-const EMPTY_FLEET = { vehicles: [], notice: null };
+const EMPTY_FLEET = { vehicles: [], notice: null, video: null };
 
 let cached = EMPTY_FLEET;
 let cachedMtimeMs = null;
@@ -28,10 +28,30 @@ export function guessVehicleType(id) {
 }
 
 /**
+ * An "about the Festibuses" video, given as a Vimeo link. The frontend
+ * offers it on the coming soon notice.
+ */
+function parseVideo(raw) {
+  if (!raw) return null;
+
+  const url = typeof raw === 'string' ? raw : raw.url;
+  const match = /^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)/.exec(url || '');
+  if (!match) {
+    throw new Error('fleet video must be a Vimeo link like https://vimeo.com/123456789');
+  }
+
+  return {
+    url: `https://vimeo.com/${match[1]}`,
+    embedUrl: `https://player.vimeo.com/video/${match[1]}`,
+    title: (typeof raw === 'object' && raw.title) || 'Meet the Festibuses',
+  };
+}
+
+/**
  * Validate and normalize fleet config.
  *
  * @param {object} raw - parsed fleet.json
- * @returns {{vehicles: object[], notice: object|null}}
+ * @returns {{vehicles: object[], notice: object|null, video: object|null}}
  */
 export function parseFleet(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.vehicles)) {
@@ -79,7 +99,7 @@ export function parseFleet(raw) {
     }
   }
 
-  return { vehicles, notice };
+  return { vehicles, notice, video: parseVideo(raw.video) };
 }
 
 /** The notice text to show right now, if one is set and currently in effect. */

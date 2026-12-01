@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseFleet, activeNotice, VEHICLE_COLORS } from '../lib/fleet.js';
 
 test('an empty fleet is valid (coming soon mode)', () => {
-  assert.deepEqual(parseFleet({ vehicles: [], notice: null }), { vehicles: [], notice: null });
+  assert.deepEqual(parseFleet({ vehicles: [], notice: null }), { vehicles: [], notice: null, video: null });
 });
 
 test('vehicles get a type, color and null theme by default', () => {
@@ -48,4 +48,19 @@ test('a notice only shows inside its date window', () => {
   // A plain string or a notice without dates always shows
   assert.equal(activeNotice(parseFleet({ vehicles: [], notice: 'Hello' }), 0), 'Hello');
   assert.equal(activeNotice(parseFleet({ vehicles: [] }), 0), null);
+});
+
+test('a video is given as a Vimeo link', () => {
+  const expected = {
+    url: 'https://vimeo.com/1144887498',
+    embedUrl: 'https://player.vimeo.com/video/1144887498',
+    title: 'Meet the Festibuses',
+  };
+  assert.deepEqual(parseFleet({ vehicles: [], video: 'https://vimeo.com/1144887498?share=copy' }).video, expected);
+  assert.deepEqual(
+    parseFleet({ vehicles: [], video: { url: 'https://player.vimeo.com/video/1144887498', title: 'Last year' } }).video,
+    { ...expected, title: 'Last year' }
+  );
+  assert.throws(() => parseFleet({ vehicles: [], video: 'https://example.com/clip.mp4' }), /Vimeo/);
+  assert.throws(() => parseFleet({ vehicles: [], video: { title: 'No link' } }), /Vimeo/);
 });

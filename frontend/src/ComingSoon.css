@@ -11,7 +11,10 @@
 
 .coming-soon-card {
   max-width: 420px;
-  padding: 28px 24px;
+  padding: 24px;
+  /* Never taller than the map area on small screens */
+  max-height: 100%;
+  overflow-y: auto;
   border-radius: 16px;
   border: 3px solid #ffffff;
   background: linear-gradient(135deg, #c41e3a 0%, #228b22 100%);
