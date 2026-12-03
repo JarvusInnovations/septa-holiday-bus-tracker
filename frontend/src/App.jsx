@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import SnowfallOverlay from './SnowfallOverlay';
 import Sidebar from './Sidebar';
 import ComingSoon from './ComingSoon';
+import Welcome from './Welcome';
 import StatusBanner from './StatusBanner';
 import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
@@ -21,7 +22,7 @@ const HOLIDAY_EMOJIS = ['🎅', '🎄', '🎁', '✨', '☃︎', '❄️', '🦌
 
 const CHRISTMAS_COLORS = ['#228b22', '#c41e3a']; // Green, Red
 
-const SIDEBAR_STORAGE_KEY = 'festibus-sidebar-seen';
+const WELCOME_STORAGE_KEY = 'festibus-welcome-seen';
 
 // Parked vehicles are drawn a little fainter than ones in service, and ones
 // that have stopped reporting fainter still
@@ -44,18 +45,18 @@ function getRandomEmojis() {
 }
 
 // Storage can be unavailable (some private browsing modes); the welcome
-// sidebar just shows again next time if so
-function hasSeenSidebar() {
+// card just shows again next time if so
+function hasSeenWelcome() {
   try {
-    return Boolean(localStorage.getItem(SIDEBAR_STORAGE_KEY));
+    return Boolean(localStorage.getItem(WELCOME_STORAGE_KEY));
   } catch {
     return false;
   }
 }
 
-function markSidebarSeen() {
+function markWelcomeSeen() {
   try {
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, 'true');
+    localStorage.setItem(WELCOME_STORAGE_KEY, 'true');
   } catch {
     // Nothing to do
   }
@@ -84,17 +85,23 @@ function App() {
 
   const comingSoon = Boolean(data?.comingSoon);
 
-  // null until the visitor opens or closes the sidebar themselves. Until
-  // then first-time visitors get it opened for them once the fleet is live.
-  const [sidebarChoice, setSidebarChoice] = useState(null);
-  const [sidebarSeen] = useState(hasSeenSidebar);
-  const sidebarOpen = sidebarChoice ?? (data != null && !comingSoon && !sidebarSeen);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
-  const closeSidebar = useCallback(() => {
-    setSidebarChoice(false);
-    // Don't count a coming-soon visit as having seen the welcome sidebar
-    if (data != null && !comingSoon) markSidebarSeen();
-  }, [data, comingSoon]);
+  // First-time visitors get a welcome card, with the about video, once the
+  // fleet is live. A coming-soon visit doesn't count as having seen it.
+  const [welcomeSeen, setWelcomeSeen] = useState(hasSeenWelcome);
+  const showWelcome = data != null && !comingSoon && !isTestMode && !welcomeSeen;
+
+  const closeWelcome = useCallback(() => {
+    setWelcomeSeen(true);
+    markWelcomeSeen();
+  }, []);
+
+  const showVehicles = useCallback(() => {
+    closeWelcome();
+    setSidebarOpen(true);
+  }, [closeWelcome]);
 
   const showBusPopup = useCallback((mapInstance, busId) => {
     const current = dataRef.current;
@@ -354,7 +361,7 @@ function App() {
       const feature = showBusPopup(map, busId);
       if (!feature) return;
 
-      setSidebarChoice(false);
+      setSidebarOpen(false);
       map.flyTo({
         center: feature.geometry.coordinates,
         zoom: Math.max(map.getZoom(), FOCUS_ZOOM),
@@ -370,13 +377,14 @@ function App() {
         onClose={closeSidebar}
         comingSoon={comingSoon}
         vehicles={data?.vehicles ?? []}
+        video={data?.video ?? null}
         onSelectVehicle={focusVehicle}
       />
       <SnowfallOverlay map={map} />
       <header className="title-bar">
         <button
           className="sidebar-toggle-btn"
-          onClick={() => setSidebarChoice(true)}
+          onClick={() => setSidebarOpen(true)}
           aria-label="Open information sidebar"
         >
           i
@@ -388,6 +396,14 @@ function App() {
         <div ref={mapContainer} className="map-container" />
         <StatusBanner data={data} failures={failures} isTestMode={isTestMode} />
         {comingSoon && <ComingSoon video={data.video} />}
+        {showWelcome && (
+          <Welcome
+            vehicles={data.vehicles}
+            video={data.video}
+            onClose={closeWelcome}
+            onShowVehicles={showVehicles}
+          />
+        )}
       </div>
     </div>
   );

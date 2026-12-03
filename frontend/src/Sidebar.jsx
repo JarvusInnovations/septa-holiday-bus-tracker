@@ -3,8 +3,14 @@ import './Sidebar.css';
 import BusIcon from './icons/BusIcon';
 import TrolleyIcon from './icons/TrolleyIcon';
 import GitHubIcon from './icons/GitHubIcon';
+import VideoTeaser from './VideoTeaser';
+import { notRidingYet, shortRidesFrom } from './ridesFrom';
 
 function statusLabel(vehicle) {
+  if (notRidingYet(vehicle) && vehicle.status !== 'last_seen') {
+    return `From ${shortRidesFrom(vehicle.ridesFrom)}`;
+  }
+
   switch (vehicle.status) {
     case 'in_service':
       return vehicle.routeId ? `Route ${vehicle.routeId}` : 'In service';
@@ -43,12 +49,13 @@ function VehicleRow({ vehicle, onSelect }) {
   );
 }
 
-export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, onSelectVehicle }) {
+export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, video, onSelectVehicle }) {
   // Escape closes the sidebar
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      // Leave Escape to the video player while it's open
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -87,6 +94,12 @@ export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, onSelec
               plus their routes for the next 30 minutes. Zoom in to see stops,
               then tap one to check arrival times.
             </p>
+          )}
+
+          {video && (
+            <div className="sidebar-video">
+              <VideoTeaser video={video} />
+            </div>
           )}
 
           {vehicles.length > 0 && (
