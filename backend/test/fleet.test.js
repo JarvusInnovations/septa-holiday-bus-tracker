@@ -15,7 +15,7 @@ test('vehicles get a type, color and null theme by default', () => {
     ],
   });
   assert.deepEqual(vehicles[0], {
-    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0],
+    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], ridesFrom: null,
   });
   assert.equal(vehicles[1].type, 'trolley');
   assert.equal(vehicles[1].name, 'Home Alone');
@@ -30,6 +30,9 @@ test('bad fleet config is rejected', () => {
   assert.throws(() => parseFleet({ vehicles: [{ id: '1' }, { id: 1 }] }), /listed twice/);
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', type: 'sleigh' }] }), /unknown type/);
   assert.throws(() => parseFleet({ vehicles: [], notice: { text: 'x', endsAt: 'soon' } }), /invalid/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', ridesFrom: 'Dec 21' }] }), /ridesFrom/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', ridesFrom: '2026-02-30' }] }), /ridesFrom/);
+  assert.equal(parseFleet({ vehicles: [{ id: '1', ridesFrom: '2026-12-21' }] }).vehicles[0].ridesFrom, '2026-12-21');
 });
 
 test('a notice only shows inside its date window', () => {

@@ -46,6 +46,7 @@ test('a vehicle on a trip is in service, with its route and destination', () => 
     routeId: '47',
     destination: 'Back to A',
     lastSeen: null,
+    ridesFrom: null,
   });
   assert.equal(marker(data, '3019').properties.vehicleType, 'bus');
   assert.ok(data.routes.features.length > 0);
@@ -118,6 +119,24 @@ test('a vehicle that comes back is live again', () => {
   );
   assert.equal(byId(back, '4627').status, 'parked');
   assert.equal(byId(back, '4627').lastSeen, null);
+});
+
+test('a vehicle says when it starts carrying riders, until that day comes', () => {
+  const { vehicles: fleet } = parseFleet({
+    vehicles: [{ id: '3019', ridesFrom: '2026-12-21' }, { id: '9027' }],
+  });
+  const lateOn20th = Date.parse('2026-12-20T23:59:00-05:00');
+  const reporting = reportingOf(live('3019', { timestamp: lateOn20th / 1000 }));
+
+  // Late on the 20th in Philadelphia, already the 21st in UTC
+  const before = buildModeData(fleet, reporting, lateOn20th);
+  assert.equal(byId(before, '3019').ridesFrom, '2026-12-21');
+  assert.equal(byId(before, '3019').status, 'parked');
+  assert.equal(marker(before, '3019').properties.ridesFrom, '2026-12-21');
+  assert.equal(byId(before, '9027').ridesFrom, null);
+
+  const after = buildModeData(fleet, reporting, Date.parse('2026-12-21T00:01:00-05:00'));
+  assert.equal(byId(after, '3019').ridesFrom, null);
 });
 
 test('vehicles outside the fleet are ignored', () => {
