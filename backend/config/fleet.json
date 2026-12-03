@@ -3,7 +3,10 @@
     "url": "https://vimeo.com/1144887498",
     "title": "See last year's Festibuses"
   },
-  "notice": null,
+  "notice": {
+    "text": "Vote for your favorite Festibus at LOVE Park: Sat\u00a0Dec\u00a012,\u00a011–7; Sun\u00a0Dec\u00a013,\u00a011–3",
+    "endsAt": "2026-12-13T15:00:00-05:00"
+  },
   "vehicles": [
     { "id": "9027", "type": "trolley", "district": "Elmwood", "name": "Space Galaxy", "color": "#f4511e" },
     { "id": "9079", "type": "trolley", "district": "Woodland", "name": "Independence 250", "color": "#7cb342" },
