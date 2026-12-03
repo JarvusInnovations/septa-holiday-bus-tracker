@@ -237,3 +237,11 @@
     width: calc(100% - 50px);
   }
 }
+
+.sidebar-video {
+  margin-top: 16px;
+}
+
+.sidebar-video .video-teaser-title {
+  color: #333;
+}

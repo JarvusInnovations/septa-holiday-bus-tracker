@@ -3,7 +3,7 @@ import { buildRoutesGeoJSON } from './route-predictor.js';
 import { fetchTripUpdates } from './trip-updates.js';
 import { getTrip, getRouteName } from './gtfs-loader.js';
 import { getFleet, activeNotice, guessVehicleType, VEHICLE_COLORS } from './fleet.js';
-import { formatClock } from './time.js';
+import { formatClock, localDateString } from './time.js';
 
 const SEPTA_VEHICLE_POSITIONS_URL =
   'https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb';
@@ -144,6 +144,12 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
     nowMs
   );
 
+  // Vehicles that don't carry riders yet say when they start; once that day
+  // arrives they are tracked like the rest, with no config change needed
+  const today = localDateString(nowMs);
+  const upcoming = (ridesFrom) =>
+    ridesFrom && ridesFrom.replaceAll('-', '') > today ? ridesFrom : null;
+
   const vehicles = records.map((record) => {
     const trip = trips.get(record.busId);
     return {
@@ -156,6 +162,7 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
       routeId: record.status === 'in_service' ? getRouteName(record.routeId || trip?.routeId || null) : null,
       destination: record.status === 'in_service' ? trip?.headsign || null : null,
       lastSeen: record.status === 'last_seen' ? formatClock(record.seenAtMs) : null,
+      ridesFrom: upcoming(record.entry.ridesFrom),
     };
   });
 

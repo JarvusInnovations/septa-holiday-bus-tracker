@@ -1,6 +1,8 @@
 // Popup contents are built as DOM nodes with text content, never HTML
 // strings, so names from the schedule or fleet config can't inject markup.
 
+import { longRidesFrom, notRidingYet } from './ridesFrom';
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -45,6 +47,12 @@ export function busPopupContent(vehicle, isTestMode) {
       vehicleStatusText(vehicle)
     )
   );
+
+  if (!isTestMode && notRidingYet(vehicle)) {
+    root.append(
+      el('div', 'popup-line popup-muted', `Carries riders from ${longRidesFrom(vehicle.ridesFrom)}`)
+    );
+  }
   return root;
 }
 

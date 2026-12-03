@@ -4,5 +4,15 @@
     "title": "See last year's Festibuses"
   },
   "notice": null,
-  "vehicles": []
+  "vehicles": [
+    { "id": "9027", "type": "trolley", "district": "Elmwood", "name": "Space Galaxy", "color": "#f4511e" },
+    { "id": "9079", "type": "trolley", "district": "Woodland", "name": "Independence 250", "color": "#7cb342" },
+    { "id": "3019", "type": "bus", "district": "Callowhill", "name": "Cat in the Hat", "color": "#1e88e5", "ridesFrom": "2026-12-21" },
+    { "id": "3184", "type": "bus", "district": "Comly", "name": "Toy Story Christmas", "color": "#8e24aa", "ridesFrom": "2026-12-21" },
+    { "id": "3276", "type": "bus", "district": "Frankford", "name": "Ghostbuster's Christmas", "color": "#00897b", "ridesFrom": "2026-12-21" },
+    { "id": "3197", "type": "bus", "district": "Frontier", "name": "Candy Christmas", "color": "#c2185b", "ridesFrom": "2026-12-21" },
+    { "id": "3230", "type": "bus", "district": "Midvale", "name": "Star Wars", "color": "#fdd835", "ridesFrom": "2026-12-21" },
+    { "id": "3252", "type": "bus", "district": "Southern", "name": "A Bluey Christmas", "color": "#78909c", "ridesFrom": "2026-12-21" },
+    { "id": "3273", "type": "bus", "district": "Victory", "name": "Jurassic Holiday Adventure", "color": "#43a047", "ridesFrom": "2026-12-21" }
+  ]
 }

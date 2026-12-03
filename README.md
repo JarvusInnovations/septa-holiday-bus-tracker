@@ -57,8 +57,8 @@ The decorated vehicles are listed in one place, `backend/config/fleet.json`. The
 {
   "notice": null,
   "vehicles": [
-    { "id": "3019", "type": "bus", "district": "Callowhill", "name": "Santa Paws", "color": "#1e88e5" },
-    { "id": "9027", "district": "Elmwood" }
+    { "id": "9027", "district": "Elmwood" },
+    { "id": "3019", "type": "bus", "district": "Callowhill", "name": "Santa Paws", "color": "#1e88e5", "ridesFrom": "2026-12-21" }
   ]
 }
 ```
@@ -67,6 +67,9 @@ The decorated vehicles are listed in one place, `backend/config/fleet.json`. The
 - `type` is `bus` or `trolley`. If left out, numbers in the 9000s are treated as trolleys.
 - `name` is the decoration theme. Leave it out until it's announced.
 - `color` is the marker color. If left out, one is assigned.
+- `ridesFrom` is the first day the vehicle carries riders (`YYYY-MM-DD`, Philadelphia time), for a vehicle that is decorated before it enters service, such as a bus on display first. Until that day the vehicle is still tracked, the sidebar says "From Dec 21" instead of "Parked" or "Not out", its popup says when it starts carrying riders, and the welcome card says which vehicles are carrying riders now. From that day it is shown like the rest, with no edit or release needed. Leave it out for vehicles already in service.
+
+The sidebar lists vehicles in the order they appear in the file.
 
 Set the `FLEET_FILE` environment variable to load the fleet from somewhere else, such as a mounted ConfigMap. Edits to the file are picked up within a few seconds, with no restart. If an edit is invalid, the last good fleet stays in effect and the error is logged.
 
@@ -74,9 +77,11 @@ Set the `FLEET_FILE` environment variable to load the fleet from somewhere else,
 
 While `vehicles` is empty, the site shows a festive "coming soon" notice over the map instead of tracking anything. Add vehicles to go live; empty the list to go back.
 
+Once the fleet is live, first-time visitors get a welcome card over the map instead. Closing it is remembered in the browser, so it shows once per browser.
+
 ### About video
 
-To offer a video on the coming soon notice, set `video` to a Vimeo link. Visitors see a preview and the player opens when they tap it.
+To offer a video, set `video` to a Vimeo link. It shows on the coming soon notice, on the welcome card, and in the sidebar. Visitors see a preview and the player opens when they tap it.
 
 ```json
 "video": { "url": "https://vimeo.com/1144887498", "title": "See last year's Festibuses" }

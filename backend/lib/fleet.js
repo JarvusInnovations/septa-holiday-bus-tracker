@@ -48,6 +48,23 @@ function parseVideo(raw) {
 }
 
 /**
+ * The first day a vehicle carries riders, for one that is decorated and
+ * tracked before it enters service (e.g. buses on display before their
+ * first day out). Given as YYYY-MM-DD, in Philadelphia time.
+ */
+function parseRidesFrom(raw, id) {
+  if (raw == null || raw === '') return null;
+
+  const value = String(raw);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = match && new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (!match || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) {
+    throw new Error(`fleet vehicle ${id} has an invalid ridesFrom date "${value}" (use YYYY-MM-DD)`);
+  }
+  return value;
+}
+
+/**
  * Validate and normalize fleet config.
  *
  * @param {object} raw - parsed fleet.json
@@ -81,6 +98,7 @@ export function parseFleet(raw) {
       // The decoration theme; may not be announced yet
       name: entry.name || null,
       color: entry.color || VEHICLE_COLORS[index % VEHICLE_COLORS.length],
+      ridesFrom: parseRidesFrom(entry.ridesFrom, id),
     };
   });
 
