@@ -34,7 +34,7 @@ A rider's first tap on **Catch** opens a short start screen, once:
 1. **How it works**, in three lines, with the photo step worded for their phone (see [Photos and location](#photos-and-location)).
 2. **Age.** A tick box: "I am 13 or older." Without it the game does not start. A younger child can hunt with a parent, on the parent's phone, as the parent's entry.
 3. **Start.** The button that asks the browser for location access. Browsers only show that prompt after a tap, and asking here means it is settled before the rider is standing in front of a trolley.
-4. **Save your progress** (optional): an email address, and optionally a phone number. See [Players and saving progress](#players-and-saving-progress).
+4. **Save your progress** (optional): an email address. See [Players and saving progress](#players-and-saving-progress).
 
 The age line exists because every player sends photos with a location, not only the ones who leave contact details. One gate for everyone is simpler than separate rules.
 
@@ -119,21 +119,16 @@ Because the prize is a draw with real value, a person looks at each drawn winner
 Ways to keep a collection:
 
 - **"Email me my progress."** Offered on the start screen and again right after the first catch, when the rider has something to lose. The server sends one email with a personal link. Opening it on any phone restores the collection. Entering the same address again sends the link again.
-- **A phone number, optional, stored and never texted.** It is only for the case where someone writes in after losing their save. An unverified number proves nothing by itself, so a restore by phone is done by a person, who asks which vehicles the rider caught and checks the answer against the collection.
 - **The photos themselves.** Every catch stores its photo on the server. A collection can be rebuilt from them even for a rider who left no contact details, if they can show the same photos.
 
-Why not phone sign-in with a texted code:
-
-- Sending codes needs a registered sender and costs money per message. Email needs neither.
-- Most players will never win anything, so there's no reason to verify them.
-- It adds a step before the fun part.
+No phone numbers are collected to play or to save progress. Texting codes needs a registered sender and costs money per message, and a number that is stored but never verified proves nothing. Email does the job with neither problem.
 
 ## The prize draw
 
 SEPTA has offered **3 SEPTA Store gift cards**, drawn at random among the riders who prove they found every vehicle (offered December 4).
 
 - **Who is in the draw:** every player who has caught all 10 vehicles by the end date and has entered. One entry per person.
-- **Entering:** when a collection is complete, the app asks for what the draw needs: a name, an email address or phone number to be reached at, and a tick box for "I am 18 or older" (SEPTA to confirm the age).
+- **Entering:** when a collection is complete, the app asks for what the draw needs: a name, an email address to be reached at, and a tick box for "I am 18 or older" (SEPTA to confirm the age).
 - **Drawing:** after the game closes, the server picks 3 entries at random, plus a few alternates. A person on the tracker team looks at each winner's photos. The tracker team sends SEPTA a short list: name and contact detail for each winner.
 - **SEPTA's part:** approve the rules beforehand, and get the gift cards to the winners.
 
@@ -145,7 +140,7 @@ A draw with a prize needs official rules. Whether SEPTA's lawyers must review th
 
 - **Catch button** on the map, shown while the game is running.
 - **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark and a small thumbnail of their photo. Uncaught rows look as they do today. This is the cheap first step and it needs no new screen.
-- **Cards.** Tapping a caught row opens a card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Tapping an uncaught row shows the vehicle as a silhouette with its theme. The cards should look like ours and not borrow another game's style.
+- **Cards.** Tapping a caught row opens a card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Tapping an uncaught row shows the vehicle as a silhouette with its theme. The cards can have the feel of a collecting game, with a frame, a number out of ten and a little shine on a new catch, while the art, names and wording stay our own.
 - **Progress:** "4 of 10", and the draw entry once all ten are caught.
 - **Catch result:** a celebration when it works. When it doesn't, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet.
@@ -167,7 +162,7 @@ Tables:
 
 | Table | Holds |
 | --- | --- |
-| `players` | id, hashed token, created time, age confirmed, email (optional), phone (optional) |
+| `players` | id, hashed token, created time, age confirmed, email (optional) |
 | `catches` | player, vehicle, time, location and where it came from (photo or browser), accuracy, distance to vehicle, photo key |
 | `positions` | vehicle, time, latitude, longitude, whether it was on a trip |
 | `draw_entries` | player, name, contact detail, age confirmed, entered time, drawn or alternate |
@@ -183,7 +178,7 @@ A player can have only one catch per vehicle; the database enforces this.
 | `POST /api/game/nearby` | Given a location, list the vehicles close enough to catch, or the distance to the nearest |
 | `POST /api/game/catches` | Submit a catch: vehicle, browser location and accuracy if any, and the photo |
 | `GET /api/game/photos/:id` | The caller's own photo |
-| `POST /api/game/save` | Attach an email (and optional phone) and send the progress link |
+| `POST /api/game/save` | Attach an email and send the progress link |
 | `GET /api/game/restore/:token` | Open a progress link and restore the collection in this browser |
 | `POST /api/game/enter` | Enter the draw with a completed collection |
 
@@ -230,14 +225,14 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 - Players confirm they are 13 or older before the game starts.
 - The browser's location is only read when the rider taps Catch. The game doesn't track riders in the background.
 - Photos are private and their embedded location data is removed from the stored copy.
-- Email addresses and phone numbers are used only to restore a collection and to reach draw winners. The start screen says so.
+- Email addresses are used only to restore a collection and to reach draw winners. The start screen says so.
 - Contact details are deleted when the season's draw is settled. All other game data is deleted a set time after the season ends (proposed: 60 days), apart from anonymous totals.
 - The site needs a short privacy notice and a game rules page before launch.
 
 ## Phases
 
 1. **Core game.** Position history, photo data, catch check, start screen with the age gate, anonymous players, catch flow, the capture sheet in the vehicle list. This is useful by itself and can launch as soon as it's ready.
-2. **Keeping progress and the draw.** The progress email, the optional phone number, draw entry, and the draw itself. Depends on the answers below.
+2. **Keeping progress and the draw.** The progress email, draw entry, and the draw itself. Depends on the answers below.
 3. **Cards and later ideas.** The cards, a reviewed public gallery, per-vehicle catch counts ("caught 1,204 times").
 
 The realistic target is to have phase 1 live before the buses enter service on December 21.
