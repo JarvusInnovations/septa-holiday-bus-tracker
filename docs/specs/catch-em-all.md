@@ -24,8 +24,19 @@ This year's fleet is 10 vehicles: 2 trolleys (Space Galaxy 9027, Independence 25
 
 Two consequences:
 
-- Before December 21, a rider can only catch the buses where they are on display. The LOVE Park weekend is the "catch eight at once" moment, if display catches count (see [Open questions](#open-questions)).
-- Most people will finish the collection in the last stretch of the season, after the buses enter service.
+- Photos of buses on display do not count toward the draw. They earn a stamp instead (see [The LOVE Park stamp](#the-love-park-stamp)).
+- All 10 can only be caught on the road from December 21, so the collection is finished in the last stretch of the season.
+
+Proposed dates, for SEPTA to confirm:
+
+| What | When |
+| --- | --- |
+| Last day a catch counts | Thursday, December 31, 11:59 pm |
+| Last day to add photos and enter the draw | Sunday, January 3, 11:59 pm |
+| Draw | Monday, January 4 |
+| Winner list to SEPTA | By Tuesday, January 5 |
+
+The gap between the first two rows lets a photo taken on the last night still be added over the weekend.
 
 ## Getting started
 
@@ -78,7 +89,7 @@ The server accepts a catch when all of these are true:
 - The vehicle is in this year's fleet.
 - The location is accurate enough. A browser reading with an error of more than 100 meters is rejected, with a prompt to try again outdoors.
 - The rider was within **150 meters** of the vehicle's track during a window around the time of the photo: from 3 minutes before to 1 minute after.
-- The photo's time, when it has one, is inside the game's dates and not in the future.
+- The photo's time, when it has one, is inside the game's dates and not in the future. A photo may be added after the last catch day, up to the upload deadline, as long as it was taken in time.
 - The rider hasn't already caught this vehicle.
 - The photo is an image and is under the size limit.
 
@@ -100,7 +111,19 @@ A parked vehicle that is still reporting its position is catchable like any othe
 
 If a vehicle is switched off while on display, it stops reporting. The tracker then shows it at its last known position for up to 18 hours. A catch against a last-seen position is accepted only when the vehicle was parked (not on a trip) when it last reported, since a parked vehicle is probably still there and a moving one probably isn't.
 
-Buses on display for days will be switched off for longer than 18 hours. If display catches count, each display needs a place and dates entered by hand, and a catch near that place in those dates is accepted.
+Buses on display for days will be switched off for longer than 18 hours. A photo of one of them is a stamp, not a catch.
+
+### The LOVE Park stamp
+
+The 8 buses stand together at LOVE Park on December 12 and 13 for the People's Choice vote. Catching all of them in one visit would make the draw too easy, so those photos don't count toward it. They still earn something:
+
+- Each card has two marks. **Met at LOVE Park** is a stamp. **Caught on the road** is the catch that counts.
+- A photo of a bus on display stamps its card and reveals it early: the bus, its theme and its district, where an uncaught card is only a silhouette.
+- A stamp needs no location check, because nothing rides on it. Any photo can earn one, taken that day or added later, on any phone.
+- That means the display can be used before the game is live: a sign can ask visitors to take a photo of each bus and add them when the game opens.
+- The stamp screen can link to SEPTA's People's Choice vote.
+
+A visitor leaves with 8 cards started and a reason to find the buses moving after December 21.
 
 ### What the check can't do
 
@@ -140,7 +163,7 @@ A draw with a prize needs official rules. Whether SEPTA's lawyers must review th
 
 - **Catch button** on the map, shown while the game is running.
 - **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark and a small thumbnail of their photo. Uncaught rows look as they do today. This is the cheap first step and it needs no new screen.
-- **Cards.** Tapping a caught row opens a card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Tapping an uncaught row shows the vehicle as a silhouette with its theme. The cards can have the feel of a collecting game, with a frame, a number out of ten and a little shine on a new catch, while the art, names and wording stay our own.
+- **Cards.** Each card can carry a LOVE Park stamp, a road catch, or both. Tapping a caught row opens a card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Tapping an uncaught row shows the vehicle as a silhouette with its theme. The cards can have the feel of a collecting game, with a frame, a number out of ten and a little shine on a new catch, while the art, names and wording stay our own.
 - **Progress:** "4 of 10", and the draw entry once all ten are caught.
 - **Catch result:** a celebration when it works. When it doesn't, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet.
@@ -164,6 +187,7 @@ Tables:
 | --- | --- |
 | `players` | id, hashed token, created time, age confirmed, email (optional) |
 | `catches` | player, vehicle, time, location and where it came from (photo or browser), accuracy, distance to vehicle, photo key |
+| `stamps` | player, vehicle, display, time added, photo key |
 | `positions` | vehicle, time, latitude, longitude, whether it was on a trip |
 | `draw_entries` | player, name, contact detail, age confirmed, entered time, drawn or alternate |
 
@@ -177,6 +201,7 @@ A player can have only one catch per vehicle; the database enforces this.
 | `POST /api/game/start` | Record the age confirmation and create the player |
 | `POST /api/game/nearby` | Given a location, list the vehicles close enough to catch, or the distance to the nearest |
 | `POST /api/game/catches` | Submit a catch: vehicle, browser location and accuracy if any, and the photo |
+| `POST /api/game/stamps` | Add a display photo for a vehicle. No location check |
 | `GET /api/game/photos/:id` | The caller's own photo |
 | `POST /api/game/save` | Attach an email and send the progress link |
 | `GET /api/game/restore/:token` | Open a progress link and restore the collection in this browser |
@@ -191,7 +216,8 @@ The game is switched on in `backend/config/fleet.json`, next to the fleet:
 ```json
 "game": {
   "startsAt": "TK",
-  "endsAt": "TK",
+  "endsAt": "2026-12-31T23:59:59-05:00",
+  "uploadsEndAt": "2027-01-03T23:59:59-05:00",
   "catchRadiusMeters": 150
 }
 ```
@@ -243,13 +269,14 @@ For SEPTA:
 
 1. Who signs off on the game and its rules, and do SEPTA's lawyers need to review rules for a prize draw?
 2. Is 18 or older right for winning? Are SEPTA employees and their families eligible?
-3. Do catches of buses on display count, at LOVE Park on December 12 and 13 and in Center City before December 21? If so, where and when is each display?
-4. Is SEPTA comfortable with a game that collects photos and locations running on a `septa.mobi` address, when the tracker calls itself unofficial? Who owns the privacy notice?
-5. May the progress email come from an address on the tracker's own domain?
+3. Is December 31 the last day the decorated vehicles run, and are the proposed dates right?
+4. Is SEPTA comfortable with the LOVE Park stamp, and with a sign or mention at the display?
+5. Is SEPTA comfortable with a game that collects photos and locations running on a `septa.mobi` address, when the tracker calls itself unofficial? Who owns the privacy notice?
+6. May the progress email come from an address on the tracker's own domain?
 
 For us:
 
 1. **The name.** "Catch 'em all" is closely tied to a Pokémon trademark. A public name should avoid it; "Spot them all" or "Festibus Spotter" would work.
-2. The start and end dates, and how soon after the end the winners go to SEPTA.
+2. The start date.
 3. Which object storage and email service, and who pays for them?
 4. SEPTA is owed a short written description of the mechanics (promised December 4). It should be cut from this spec once the questions above are settled.
