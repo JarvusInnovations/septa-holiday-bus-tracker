@@ -1,12 +1,14 @@
 # Spec: Festibus catching game
 
-**Status:** Draft for discussion. Nothing here is built yet.
+**Status:** Draft for discussion. Nothing here is built yet. Revised December 4, 2026 after SEPTA's prize offer and the phone photo tests.
 
 ## Summary
 
-Riders "catch" a Festibus by taking a photo of it while standing near it. The tracker already knows where every decorated vehicle is, so it can check that the rider really was next to the one they claim. Each rider builds a collection of the vehicles they've caught, and catching enough of them unlocks a reward from SEPTA.
+Riders "catch" a Festibus by taking a photo of it while standing near it. The tracker already knows where every decorated vehicle is, so it can check that the rider really was next to the one they claim. Each rider builds a collection of the vehicles they've caught. Riders who catch all of them are entered in a draw for a prize from SEPTA.
 
 The goal is to give people a reason to go and find the vehicles, ride them, and share them.
+
+SEPTA has little capacity to run this, so the design keeps their part small: approve the rules, supply the prizes, and hand them to the winners. The tracker checks every catch on its own.
 
 ## Season calendar
 
@@ -14,30 +16,59 @@ The game has to fit the dates SEPTA has set for 2026:
 
 | Dates | What's catchable |
 | --- | --- |
-| December 3 to 20 | 2 trolleys in service. 7 buses on static display in Center City on some nights. |
-| December 21 to 31 | All 9 vehicles in service. |
+| December 3 to 20 | 2 trolleys in service. 8 buses on static display in Center City. |
+| December 12 and 13 | People's Choice vote at LOVE Park: Saturday 11 am to 7 pm, Sunday 11 am to 3 pm. |
+| December 21 to 31 | All 10 vehicles in service. |
+
+This year's fleet is 10 vehicles: 2 trolleys (Space Galaxy 9027, Independence 250 9079) and 8 buses. Allegheny 3419 re-entered on December 4. The LUCY bus 4627 is not taking part.
 
 Two consequences:
 
-- Before December 21, a rider can only catch the buses at a display event. Those nights are the big "catch seven at once" moment and the game should treat them as one.
-- A "who catches the most by a date" contest doesn't work for most of the season, because only two vehicles are moving. Tiers work better (see [Rewards](#rewards)).
+- Before December 21, a rider can only catch the buses where they are on display. The LOVE Park weekend is the "catch eight at once" moment, if display catches count (see [Open questions](#open-questions)).
+- Most people will finish the collection in the last stretch of the season, after the buses enter service.
+
+## Getting started
+
+A rider's first tap on **Catch** opens a short start screen, once:
+
+1. **How it works**, in three lines, with the photo step worded for their phone (see [Photos and location](#photos-and-location)).
+2. **Age.** A tick box: "I am 13 or older." Without it the game does not start. A younger child can hunt with a parent, on the parent's phone, as the parent's entry.
+3. **Start.** The button that asks the browser for location access. Browsers only show that prompt after a tap, and asking here means it is settled before the rider is standing in front of a trolley.
+4. **Save your progress** (optional): an email address, and optionally a phone number. See [Players and saving progress](#players-and-saving-progress).
+
+The age line exists because every player sends photos with a location, not only the ones who leave contact details. One gate for everyone is simpler than separate rules.
 
 ## How a catch works
 
 1. The rider taps **Catch** on the map.
-2. The app asks the browser for the rider's location.
-3. The app shows the Festibuses that are close enough to catch. If there are none, it says how far away the nearest one is.
-4. The rider picks one and takes a photo with their phone camera.
-5. The app sends the photo, the location and the chosen vehicle to the server.
-6. The server checks the catch (see [Checking a catch](#checking-a-catch)) and, if it passes, adds the vehicle to the rider's collection.
+2. The app shows the Festibuses that are close enough to catch. If there are none, it says how far away the nearest one is.
+3. The rider picks one and adds a photo: taken now, or picked from their photo library.
+4. The app sends the photo, the browser's location and the chosen vehicle to the server.
+5. The server works out where and when the photo was taken (see below), checks the catch (see [Checking a catch](#checking-a-catch)) and, if it passes, adds the vehicle to the rider's collection.
 
-The rider picks the vehicle, and each catch covers one vehicle. Location alone can't tell which bus is in the photo when several are parked together, and a single photo shouldn't catch all seven buses at a display night.
+The rider picks the vehicle, and each catch covers one vehicle. Location alone can't tell which bus is in the photo when several are parked together, and a single photo shouldn't catch all eight buses on display.
 
-### Live catches only, at first
+## Photos and location
 
-Version 1 only accepts photos taken in the app, at that moment. The location comes from the browser, not from the photo.
+One rule for every phone: **use the photo's own location and time when it has them. Otherwise use the browser's location at the moment of upload, and treat the catch as happening now.**
 
-Uploading an older photo from the camera roll is left for later. It depends on the location stored inside the photo file, and that is unreliable: phones often remove it when a photo is picked in a web page. This needs testing on iPhone and Android before we promise it.
+That rule matters because phones differ in what survives a web upload. From tests on December 3:
+
+| Phone | Photo taken from the page's camera | Photo picked from the library |
+| --- | --- | --- |
+| Android | Keeps its location | Loses its location |
+| iPhone (iOS 18.7, inside an app's web view) | Loses location and capture time | Keeps location, GPS time and capture time |
+
+So the flow differs a little by phone:
+
+- **Android:** the page opens the camera directly. That photo carries its own location.
+- **iPhone:** the page cannot remove the "Take Photo" choice from the picker, and that path drops location. We don't fight it. A photo taken in the page counts by the browser's location. A photo picked from the library counts by its own.
+
+Library photos also let a rider catch now and upload later: at a stop with no signal, or at home that evening. The server checks such a photo against where the vehicle was at the photo's own time, which is why the position history below is kept for the season and not for minutes.
+
+A photo with no location of its own and no browser location can't be checked, and the app says so plainly.
+
+Not yet tested: plain Safari on iPhone, and the current Android photo picker. Both need a run before launch.
 
 ## Checking a catch
 
@@ -45,8 +76,9 @@ The server accepts a catch when all of these are true:
 
 - The game is running (between its start and end dates).
 - The vehicle is in this year's fleet.
-- The rider's location is accurate enough. A reading with an error of more than 100 meters is rejected, with a prompt to try again outdoors.
+- The location is accurate enough. A browser reading with an error of more than 100 meters is rejected, with a prompt to try again outdoors.
 - The rider was within **150 meters** of the vehicle's track during a window around the time of the photo: from 3 minutes before to 1 minute after.
+- The photo's time, when it has one, is inside the game's dates and not in the future.
 - The rider hasn't already caught this vehicle.
 - The photo is an image and is under the size limit.
 
@@ -58,66 +90,67 @@ SEPTA's position feed is not instant. Positions are typically about 20 seconds o
 
 ### Position history
 
-The tracker only keeps each vehicle's latest position today. The game needs it to keep a short history: every reported position for each Festibus, for the last 72 hours. That's small (9 vehicles, one point every 5 seconds at most, and nothing stored when a vehicle hasn't moved).
+The tracker only keeps each vehicle's latest position today. The game needs a history: every reported position for each Festibus, kept for the whole season so that a library photo from last week can still be checked. That's small (10 vehicles, one point every 5 seconds at most, and nothing stored when a vehicle hasn't moved).
 
-Jarvus also archives all of SEPTA's realtime feeds separately. That archive isn't needed for live catches, but it could be used later to re-check disputed catches or to verify camera-roll uploads from days earlier.
+The tracker team also archives all of SEPTA's realtime feeds separately. That archive isn't needed for the game, but it could be used to re-check a disputed catch.
 
-### Parked vehicles and display nights
+### Parked vehicles and displays
 
 A parked vehicle that is still reporting its position is catchable like any other.
 
 If a vehicle is switched off while on display, it stops reporting. The tracker then shows it at its last known position for up to 18 hours. A catch against a last-seen position is accepted only when the vehicle was parked (not on a trip) when it last reported, since a parked vehicle is probably still there and a moving one probably isn't.
 
+Buses on display for days will be switched off for longer than 18 hours. If display catches count, each display needs a place and dates entered by hand, and a catch near that place in those dates is accepted.
+
 ### What the check can't do
 
 - **It doesn't look at the photo.** It proves the rider was near the vehicle, not that the vehicle is in the picture.
-- **Location can be faked.** A determined person can spoof their phone's location.
+- **Location can be faked.** A determined person can spoof their phone's location or edit a photo's data.
 
-Both are acceptable if rewards are modest. If a reward is valuable, a person should look at the winner's photos before it's handed over.
+Because the prize is a draw with real value, a person looks at each drawn winner's ten photos before the name goes to SEPTA. That is ten photos three times, not a review of every catch.
 
-## Players and sign-in
+## Players and saving progress
 
-**Recommendation: play without an account, and ask for a phone number only when claiming a reward.**
+**Play needs no account. Saving progress is offered, by email.**
 
-- On a rider's first catch, the server creates a player and gives the browser a random secret token. The browser keeps it and sends it with each request. No name, phone number or email is collected to play.
-- The collection lives on the server, tied to that token. Clearing browser data loses it.
-- To claim a reward, or to move a collection to another device, the rider verifies a phone number with a texted code. The number is then attached to the player.
+- On a rider's first catch, the server creates a player and gives the browser a random secret token. The browser keeps it and sends it with each request.
+- The collection lives on the server, tied to that token. Clearing browser data loses the token, so the game offers ways to get back in.
 
-Why not phone sign-in up front, as first proposed:
+Ways to keep a collection:
 
-- Most players will never win anything, so there's no reason to collect their number.
-- Every text message costs money and needs an SMS provider account.
-- Families will play this, and collecting phone numbers from children raises legal questions (see [Open questions](#open-questions)).
+- **"Email me my progress."** Offered on the start screen and again right after the first catch, when the rider has something to lose. The server sends one email with a personal link. Opening it on any phone restores the collection. Entering the same address again sends the link again.
+- **A phone number, optional, stored and never texted.** It is only for the case where someone writes in after losing their save. An unverified number proves nothing by itself, so a restore by phone is done by a person, who asks which vehicles the rider caught and checks the answer against the collection.
+- **The photos themselves.** Every catch stores its photo on the server. A collection can be rebuilt from them even for a rider who left no contact details, if they can show the same photos.
+
+Why not phone sign-in with a texted code:
+
+- Sending codes needs a registered sender and costs money per message. Email needs neither.
+- Most players will never win anything, so there's no reason to verify them.
 - It adds a step before the fun part.
 
-If SEPTA would rather hand out rewards another way (for example, showing a completed collection at the SEPTA store), phone verification may not be needed at all.
+## The prize draw
 
-## Rewards
+SEPTA has offered **3 SEPTA Store gift cards**, drawn at random among the riders who prove they found every vehicle (offered December 4).
 
-Tiers, not a race:
+- **Who is in the draw:** every player who has caught all 10 vehicles by the end date and has entered. One entry per person.
+- **Entering:** when a collection is complete, the app asks for what the draw needs: a name, an email address or phone number to be reached at, and a tick box for "I am 18 or older" (SEPTA to confirm the age).
+- **Drawing:** after the game closes, the server picks 3 entries at random, plus a few alternates. A person on the tracker team looks at each winner's photos. The tracker team sends SEPTA a short list: name and contact detail for each winner.
+- **SEPTA's part:** approve the rules beforehand, and get the gift cards to the winners.
 
-| Tier | Requirement | Reward |
-| --- | --- | --- |
-| First catch | Catch any 1 vehicle | A badge in the app |
-| Trolley spotter | Catch both trolleys | To be decided |
-| Caught them all | Catch all 9 | To be decided |
+There are no tiers of rewards. Earlier drafts proposed discount codes at one, two and nine catches; SEPTA's offer replaces that. Progress still shows in the app (first catch, both trolleys, all ten) as badges with no prize attached.
 
-One suggestion from the brainstorm: completing a tier unlocks a discount code for the SEPTA store. That is simpler than a prize draw, which would probably need official contest rules and legal review. It also keeps the value low enough that cheating isn't worth it.
-
-How codes are issued depends on what the store supports:
-
-- **One shared code per tier.** Simplest, but it can be passed around.
-- **A list of single-use codes** supplied by SEPTA. The server hands out one per player.
+A draw with a prize needs official rules. Whether SEPTA's lawyers must review them is a question for SEPTA (see [Open questions](#open-questions)).
 
 ## What riders see
 
 - **Catch button** on the map, shown while the game is running.
-- **Collection** in the sidebar: nine cards, one per vehicle, with its theme and district. Caught vehicles show the rider's own photo and the date; uncaught ones are greyed out.
-- **Progress** toward each tier, and the reward once it's unlocked.
+- **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark and a small thumbnail of their photo. Uncaught rows look as they do today. This is the cheap first step and it needs no new screen.
+- **Cards.** Tapping a caught row opens a card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Tapping an uncaught row shows the vehicle as a silhouette with its theme. The cards should look like ours and not borrow another game's style.
+- **Progress:** "4 of 10", and the draw entry once all ten are caught.
 - **Catch result:** a celebration when it works. When it doesn't, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet.
 
-Photos are private in version 1. Only the rider who took a photo sees it. A public gallery would need someone to review photos first, since they will often include other people.
+Photos are private in version 1. Only the rider who took a photo sees it, plus the person who reviews a drawn winner. A public gallery would need someone to review photos first, since they will often include other people.
 
 ## Technical design
 
@@ -126,7 +159,7 @@ Photos are private in version 1. Only the rider who took a photo sees it. A publ
 The tracker is stateless today: one pod, everything in memory. The game needs data that survives restarts.
 
 - **Database:** SQLite, in a file on a persistent volume. One pod and a few thousand players don't need a database server.
-- **Photos:** object storage (an S3-compatible bucket). Photos are resized in the browser before upload to about 1600 pixels on the long side, and the server strips any location data from the file before storing it.
+- **Photos:** object storage (an S3-compatible bucket). The server reads the photo's location and time first, then stores a copy with that data stripped. Photos are resized to about 1600 pixels on the long side. Resizing happens on the server, or in the browser only after the location has been read, because resizing in the browser throws the photo's location away.
 
 The same volume would also solve [#8](https://github.com/JarvusInnovations/septa-holiday-bus-tracker/issues/8) (last-seen positions are lost on restart).
 
@@ -134,10 +167,10 @@ Tables:
 
 | Table | Holds |
 | --- | --- |
-| `players` | id, hashed token, created time, verified phone (optional) |
-| `catches` | player, vehicle, time, rider location and accuracy, distance to vehicle, photo key |
+| `players` | id, hashed token, created time, age confirmed, email (optional), phone (optional) |
+| `catches` | player, vehicle, time, location and where it came from (photo or browser), accuracy, distance to vehicle, photo key |
 | `positions` | vehicle, time, latitude, longitude, whether it was on a trip |
-| `reward_codes` | tier, code, player it was given to (if single-use codes are used) |
+| `draw_entries` | player, name, contact detail, age confirmed, entered time, drawn or alternate |
 
 A player can have only one catch per vehicle; the database enforces this.
 
@@ -146,13 +179,15 @@ A player can have only one catch per vehicle; the database enforces this.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/game` | Game settings and the caller's collection and progress |
+| `POST /api/game/start` | Record the age confirmation and create the player |
 | `POST /api/game/nearby` | Given a location, list the vehicles close enough to catch, or the distance to the nearest |
-| `POST /api/game/catches` | Submit a catch: vehicle, location, accuracy, time and photo |
+| `POST /api/game/catches` | Submit a catch: vehicle, browser location and accuracy if any, and the photo |
 | `GET /api/game/photos/:id` | The caller's own photo |
-| `POST /api/game/verify/start` and `/verify/check` | Text a code to a phone number and confirm it |
-| `POST /api/game/claim` | Get the reward for a completed tier |
+| `POST /api/game/save` | Attach an email (and optional phone) and send the progress link |
+| `GET /api/game/restore/:token` | Open a progress link and restore the collection in this browser |
+| `POST /api/game/enter` | Enter the draw with a completed collection |
 
-Requests are rate-limited per player and per network address.
+Requests are rate-limited per player and per network address. The progress email is limited per address so the form can't be used to send mail at someone.
 
 ### Settings
 
@@ -160,8 +195,8 @@ The game is switched on in `backend/config/fleet.json`, next to the fleet:
 
 ```json
 "game": {
-  "startsAt": "2026-12-03T00:00:00-05:00",
-  "endsAt": "2026-12-31T23:59:59-05:00",
+  "startsAt": "TK",
+  "endsAt": "TK",
   "catchRadiusMeters": 150
 }
 ```
@@ -172,53 +207,54 @@ With no `game` block, the game is off and the tracker behaves as it does today.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Position history | `backend/lib/position-history.js` | Records each poll's Festibus positions and prunes old ones |
+| Position history | `backend/lib/position-history.js` | Records each poll's Festibus positions for the season |
+| Photo data | `backend/lib/photo-meta.js` | Reads a photo's location and time, and strips them from the stored copy |
 | Catch check | `backend/lib/catch-check.js` | The rules in [Checking a catch](#checking-a-catch), as a pure function with unit tests |
-| Game store | `backend/lib/game-store.js` | SQLite access for players, catches and codes |
+| Game store | `backend/lib/game-store.js` | SQLite access for players, catches and draw entries |
 | Game routes | `backend/routes/game.js` | The API above |
-| Catch flow | `frontend/src/game/` | Catch button, vehicle picker, camera capture, result |
-| Collection | `frontend/src/game/` | The cards in the sidebar |
+| Start screen and catch flow | `frontend/src/game/` | Start screen, catch button, vehicle picker, photo step per phone, result |
+| Capture sheet and cards | `frontend/src/game/` | The caught marks in the vehicle list and the cards |
 
-The catch check is the part most likely to be wrong, and it is easy to test without a phone: feed it a recorded vehicle track and a rider location.
+The catch check is the part most likely to be wrong, and it is easy to test without a phone: feed it a recorded vehicle track, a location and a time.
 
 ### Deployment changes
 
 - A persistent volume for the SQLite file.
 - A bucket and its credentials, as a sealed secret.
-- If phone verification is used: an SMS provider account and its credentials.
+- An email sending service and its credentials, and a from-address SEPTA is content with.
 - The pod stays at one replica. SQLite on a volume doesn't support more.
 
 ## Privacy
 
-- Playing collects a random token, the rider's location at the moment of each catch, and their photos. Nothing identifies them unless they verify a phone number.
-- Location is only read when the rider taps Catch. The game doesn't track riders in the background.
-- Photos are private and their embedded location data is removed.
-- All game data is deleted a set time after the season ends (proposed: 60 days), apart from anonymous totals.
-- The site needs a short privacy notice and game rules page before launch.
+- Playing collects a random token, a location and time for each catch, and the rider's photos. Nothing identifies a rider unless they choose to save progress or enter the draw.
+- Players confirm they are 13 or older before the game starts.
+- The browser's location is only read when the rider taps Catch. The game doesn't track riders in the background.
+- Photos are private and their embedded location data is removed from the stored copy.
+- Email addresses and phone numbers are used only to restore a collection and to reach draw winners. The start screen says so.
+- Contact details are deleted when the season's draw is settled. All other game data is deleted a set time after the season ends (proposed: 60 days), apart from anonymous totals.
+- The site needs a short privacy notice and a game rules page before launch.
 
 ## Phases
 
-1. **Core game.** Position history, catch check, anonymous players, catch flow, collection, in-app badges. No rewards and no phone numbers. This is useful on its own and can launch as soon as it's ready.
-2. **Rewards.** Tiers, codes, and phone verification if SEPTA wants it. Depends on the answers below.
-3. **Later ideas.** Camera-roll uploads, a reviewed public gallery, per-vehicle catch counts ("caught 1,204 times"), a countdown to display nights.
+1. **Core game.** Position history, photo data, catch check, start screen with the age gate, anonymous players, catch flow, the capture sheet in the vehicle list. This is useful by itself and can launch as soon as it's ready.
+2. **Keeping progress and the draw.** The progress email, the optional phone number, draw entry, and the draw itself. Depends on the answers below.
+3. **Cards and later ideas.** The cards, a reviewed public gallery, per-vehicle catch counts ("caught 1,204 times").
 
-Phase 1 is roughly a week of work. The realistic target is to have it live before the buses enter service on December 21, and earlier if a display night is close.
+The realistic target is to have phase 1 live before the buses enter service on December 21.
 
 ## Open questions
 
 For SEPTA:
 
-1. Who signs off on the game and its rules?
-2. What rewards are available, and how many of each?
-3. Can the SEPTA store issue discount codes, shared or single-use?
-4. When and where are the display nights?
-5. Are Allegheny 3416 and the Germantown LUCY bus 4627 taking part this year?
-6. Is SEPTA comfortable with a game that collects photos and locations running on a `septa.mobi` address, when the tracker calls itself unofficial? Who owns the privacy notice?
-7. Does anything need legal review: reward terms, players under 13, phone numbers?
+1. Who signs off on the game and its rules, and do SEPTA's lawyers need to review rules for a prize draw?
+2. Is 18 or older right for winning? Are SEPTA employees and their families eligible?
+3. Do catches of buses on display count, at LOVE Park on December 12 and 13 and in Center City before December 21? If so, where and when is each display?
+4. Is SEPTA comfortable with a game that collects photos and locations running on a `septa.mobi` address, when the tracker calls itself unofficial? Who owns the privacy notice?
+5. May the progress email come from an address on the tracker's own domain?
 
 For us:
 
 1. **The name.** "Catch 'em all" is closely tied to a Pokémon trademark. A public name should avoid it; "Spot them all" or "Festibus Spotter" would work.
-2. Play without an account (recommended above), or phone sign-in from the start?
-3. Do we want photos reviewed before any reward is given?
-4. Which object storage and SMS provider, and who pays for them?
+2. The start and end dates, and how soon after the end the winners go to SEPTA.
+3. Which object storage and email service, and who pays for them?
+4. SEPTA is owed a short written description of the mechanics (promised December 4). It should be cut from this spec once the questions above are settled.
