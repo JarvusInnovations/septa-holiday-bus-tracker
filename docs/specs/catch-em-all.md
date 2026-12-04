@@ -46,7 +46,8 @@ A rider's first tap on **Catch** opens a short start screen, once:
 1. **How it works**, in three lines, with the photo step worded for their phone (see [Photos and location](#photos-and-location)).
 2. **Age.** A tick box: "I am 13 or older." Without it the game does not start. A younger child can hunt with a parent, on the parent's phone, as the parent's entry.
 3. **Start.** The button that asks the browser for location access. Browsers only show that prompt after a tap, and asking here means it is settled before the rider is standing in front of a trolley.
-4. **Your email** (optional): one address saves the rider's progress and makes them eligible for a prize. It can be added later. See [Players and saving progress](#players-and-saving-progress).
+4. **Photo permission** (optional): a tick box, off by default: "SEPTA may use my photos, with nothing that identifies me." It can be changed later from the collection.
+5. **Your email** (optional): one address saves the rider's progress and makes them eligible for a prize. It can be added later. See [Players and saving progress](#players-and-saving-progress).
 
 The age line exists because every player sends photos with a location, not only the ones who leave contact details. One gate for everyone is simpler than separate rules.
 
@@ -174,7 +175,7 @@ Prizes need official rules. Whether SEPTA's lawyers must review them is a questi
 - **Catch result:** a celebration that names the vehicle when it works. A short "Which one did you catch?" when two were close. When nothing matches, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet.
 
-Photos are private in version 1. Only the rider who took a photo sees it, plus the person who reviews a winner. A public gallery would need someone to review photos first, since they will often include other people.
+Photos are not shown to other riders in version 1. The rider who took a photo sees it. The tracker team can see every photo, and looks at winners' photos to check them. SEPTA gets a rider's photos only when that rider ticked the photo permission box, and then without a name, an email address or a location. A public gallery would need someone to review photos first, since they will often include other people; the same holds for any photo SEPTA chooses to use.
 
 ## Technical design
 
@@ -191,7 +192,7 @@ Tables:
 
 | Table | Holds |
 | --- | --- |
-| `players` | id, hashed token, created time, age confirmed, email (optional) |
+| `players` | id, hashed token, created time, age confirmed, email (optional), photo permission and when it last changed |
 | `catches` | player, vehicle, time, location and where it came from (photo or browser), accuracy, distance to vehicle, photo key |
 | `stamps` | player, vehicle, display, time added, photo key |
 | `positions` | vehicle, time, latitude, longitude, whether it was on a trip |
@@ -257,7 +258,8 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 - Playing collects a random token, a location and time for each catch, and the rider's photos. Nothing identifies a rider unless they choose to give an email address.
 - Players confirm they are 13 or older before the game starts.
 - The browser's location is only read when the rider taps Catch. The game doesn't track riders in the background.
-- Photos are private and their embedded location data is removed from the stored copy.
+- Photos are not shown to other riders, and their embedded location data is removed from the stored copy. The tracker team has access to them and uses it to check winners.
+- SEPTA may use a rider's photos only with that rider's permission, given by an optional tick box that is off by default and can be withdrawn. Photos handed to SEPTA carry nothing that identifies the rider. Withdrawing stops future hand-overs; it cannot recall a photo SEPTA has already used, and the box's wording must say so.
 - Email addresses are used only to restore a collection and to reach winners. The start screen says so.
 - Contact details are deleted when the season's prizes are settled. All other game data is deleted a set time after the season ends (proposed: 60 days), apart from anonymous totals.
 - The site needs a short privacy notice and a game rules page before launch.
@@ -280,7 +282,8 @@ For SEPTA:
 4. Is SEPTA comfortable with the LOVE Park stamp, and with a sign or mention at the display?
 5. Is SEPTA comfortable with a game that collects photos and locations running on a `septa.mobi` address, when the tracker calls itself unofficial? Who owns the privacy notice?
 6. May the progress email and the winner email come from an address on the tracker's own domain, and is SEPTA comfortable with the tracker team emailing winners on its behalf?
-7. SEPTA proposed a draw among riders who find all 10. Is it content with prizes for the riders who catch the most?
+7. Does SEPTA want riders' photos, under the optional permission box, and what would it do with them?
+8. SEPTA proposed a draw among riders who find all 10. Is it content with prizes for the riders who catch the most?
 
 For us:
 
