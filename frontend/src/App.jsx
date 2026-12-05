@@ -62,12 +62,17 @@ function markWelcomeSeen() {
   }
 }
 
+// Lights run green-red-red along the stops. Shifting the pattern by one stop
+// each tick makes the green light "chase" forward in the direction of travel.
+const LIGHT_PATTERN_LENGTH = 3;
+const LIGHT_CHASE_INTERVAL_MS = 500;
+
 function stopColorExpression(offset) {
   return [
     'match',
-    ['%', ['get', 'stopSequence'], 2],
-    0, CHRISTMAS_COLORS[offset % 2],
-    CHRISTMAS_COLORS[(1 + offset) % 2],
+    ['%', ['+', ['get', 'stopSequence'], offset], LIGHT_PATTERN_LENGTH],
+    0, CHRISTMAS_COLORS[0],
+    CHRISTMAS_COLORS[1],
   ];
 }
 
@@ -192,7 +197,7 @@ function App() {
         },
       });
 
-      // Stop markers as festive ornaments (alternating red, green)
+      // Stop markers as festive ornaments (one green in every three, the rest red)
       mapInstance.addLayer({
         id: 'route-stops',
         type: 'circle',
@@ -208,14 +213,15 @@ function App() {
         },
       });
 
-      // Twinkling lights animation - cycle colors every 1000ms
+      // Chasing lights animation: stepping the offset back by one moves the
+      // green light on to the next stop
       let colorOffset = 0;
       lightsInterval = setInterval(() => {
-        colorOffset = (colorOffset + 1) % 2;
+        colorOffset = (colorOffset + LIGHT_PATTERN_LENGTH - 1) % LIGHT_PATTERN_LENGTH;
         const colorExpr = stopColorExpression(colorOffset);
         mapInstance.setPaintProperty('route-stops', 'circle-color', colorExpr);
         mapInstance.setPaintProperty('route-stops-glow', 'circle-color', colorExpr);
-      }, 1000);
+      }, LIGHT_CHASE_INTERVAL_MS);
 
       // Vehicle markers: bus and trolley icons as SDF for dynamic coloring
       try {
