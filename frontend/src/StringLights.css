@@ -2,9 +2,10 @@
   position: absolute;
   left: 0;
   right: 0;
+  /* Hung from the fascia board of the eave */
   top: 100%;
   height: 40px;
-  margin-top: -4px;
+  margin-top: 4px;
   pointer-events: none;
   overflow: visible;
 }

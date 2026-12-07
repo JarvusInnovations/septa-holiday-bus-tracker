@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import SnowfallOverlay from './SnowfallOverlay';
 import StringLights from './StringLights';
+import VillageEave from './VillageEave';
 import { addBulbImages, bulbColorExpression, bulbImageExpression, twinkleExpression, GLOW_OFFSET } from './stopLights';
 import Sidebar from './Sidebar';
 import ComingSoon from './ComingSoon';
@@ -389,6 +390,7 @@ function App() {
         </button>
         <span className="title-text">{emojis[0]} Festibus Tracker {emojis[1]}</span>
         <div className="title-bar-spacer" />
+        <VillageEave />
         <StringLights />
       </header>
       <div className="map-wrapper">

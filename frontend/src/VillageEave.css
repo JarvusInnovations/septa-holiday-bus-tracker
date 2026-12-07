@@ -1,0 +1,15 @@
+.village-eave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 9px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.village-eave svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
