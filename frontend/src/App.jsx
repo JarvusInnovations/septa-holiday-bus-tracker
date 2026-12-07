@@ -183,9 +183,10 @@ function App() {
         type: 'circle',
         source: 'routes',
         filter: ['==', ['get', 'type'], 'stop'],
-        minzoom: 13,
+        minzoom: 8,
         paint: {
-          'circle-radius': 20,
+          // Scale with zoom so the lights read zoomed out without blobbing together
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 10, 7, 13, 20],
           'circle-color': stopColorExpression(0),
           'circle-blur': 1.2,
           'circle-opacity': 0.6,
@@ -198,12 +199,12 @@ function App() {
         type: 'circle',
         source: 'routes',
         filter: ['==', ['get', 'type'], 'stop'],
-        minzoom: 13,
+        minzoom: 8,
         paint: {
-          'circle-radius': 8,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 10, 3, 13, 8],
           'circle-color': stopColorExpression(0),
           'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 2,
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 0.75, 13, 2],
           'circle-opacity': 0.9,
         },
       });
