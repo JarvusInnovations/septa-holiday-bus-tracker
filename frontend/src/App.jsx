@@ -79,6 +79,15 @@ function App() {
   const comingSoon = Boolean(data?.comingSoon);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Tapping the title shakes the roof and knocks the snow off
+  const [shaking, setShaking] = useState(false);
+  const [shakeCount, setShakeCount] = useState(0);
+  const shakeRoof = useCallback(() => {
+    setShaking(false);
+    requestAnimationFrame(() => setShaking(true));
+    setShakeCount((n) => n + 1);
+  }, []);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   // First-time visitors get a welcome card, with the about video, once the
@@ -380,7 +389,12 @@ function App() {
         onSelectVehicle={focusVehicle}
       />
       <SnowfallOverlay map={map} />
-      <header className="title-bar">
+      <header
+        className={shaking ? 'title-bar roof-shake' : 'title-bar'}
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget) setShaking(false);
+        }}
+      >
         <button
           className="sidebar-toggle-btn"
           onClick={() => setSidebarOpen(true)}
@@ -388,9 +402,11 @@ function App() {
         >
           i
         </button>
-        <span className="title-text">{emojis[0]} Festibus Tracker {emojis[1]}</span>
+        <button type="button" className="title-text" onClick={shakeRoof}>
+          {emojis[0]} Festibus Tracker {emojis[1]}
+        </button>
         <div className="title-bar-spacer" />
-        <VillageEave />
+        <VillageEave shake={shakeCount} />
         <StringLights />
       </header>
       <div className="map-wrapper">
