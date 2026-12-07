@@ -8,6 +8,7 @@ import Welcome from './Welcome';
 import StatusBanner from './StatusBanner';
 import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
+import { MapCard } from './mapCard';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -38,6 +39,9 @@ const VEHICLE_OPACITY = [
 const FIT_PADDING = { top: 110, bottom: 50, left: 50, right: 70 };
 
 const FOCUS_ZOOM = 14;
+
+// How far from a tap, in pixels, a vehicle or stop still counts as tapped
+const TAP_SLOP = 18;
 
 function getRandomEmojis() {
   const shuffled = [...HOLIDAY_EMOJIS].sort(() => Math.random() - 0.5);
@@ -80,7 +84,7 @@ function App() {
   const mapContainer = useRef(null);
   const dataRef = useRef(null);
   const hasInitialFit = useRef(false);
-  // The open vehicle popup, kept so it can follow the vehicle as it moves
+  // The open info card (vehicle or stop). A vehicle card follows its vehicle
   const busPopupRef = useRef(null);
 
   const comingSoon = Boolean(data?.comingSoon);
@@ -110,7 +114,7 @@ function App() {
     if (!feature || !vehicle) return null;
 
     busPopupRef.current?.popup.remove();
-    const popup = new maplibregl.Popup({ offset: [0, -20] })
+    const popup = new MapCard({ offsetY: -20 })
       .setLngLat(feature.geometry.coordinates)
       .setDOMContent(busPopupContent(vehicle, isTestMode))
       .addTo(mapInstance);
@@ -269,10 +273,41 @@ function App() {
         });
       }
 
-      // Stop popups. Details are read from the latest data rather than the
-      // rendered feature, which doesn't carry empty values faithfully.
-      mapInstance.on('click', 'route-stops', (e) => {
-        const clicked = e.features[0];
+      // One tap handler for everything tappable. Fingers are wider than the
+      // icons, so look around the tap point and take the nearest thing,
+      // preferring vehicles over the stops along their routes.
+      mapInstance.on('click', (e) => {
+        const { x, y } = e.point;
+        const area = [
+          [x - TAP_SLOP, y - TAP_SLOP],
+          [x + TAP_SLOP, y + TAP_SLOP],
+        ];
+        const nearest = (features) => {
+          let best = null;
+          let bestDist = Infinity;
+          for (const f of features) {
+            const p = mapInstance.project(f.geometry.coordinates);
+            const d = Math.hypot(p.x - x, p.y - y);
+            if (d < bestDist) {
+              best = f;
+              bestDist = d;
+            }
+          }
+          return best;
+        };
+
+        const vehicle = nearest(mapInstance.queryRenderedFeatures(area, { layers: ['bus-markers'] }));
+        // Any tap on the map closes the card that's open, like a popup would
+        busPopupRef.current?.popup.remove();
+        if (vehicle) {
+          showBusPopup(mapInstance, vehicle.properties.busId);
+          return;
+        }
+
+        // Stop details are read from the latest data rather than the
+        // rendered feature, which doesn't carry empty values faithfully
+        const clicked = nearest(mapInstance.queryRenderedFeatures(area, { layers: ['route-stops'] }));
+        if (!clicked) return;
         const stop = dataRef.current?.routes.features.find(
           (f) =>
             f.properties.type === 'stop' &&
@@ -282,14 +317,15 @@ function App() {
         );
         if (!stop) return;
 
-        new maplibregl.Popup()
+        const card = new MapCard({ offsetY: -8 })
           .setLngLat(stop.geometry.coordinates)
           .setDOMContent(stopPopupContent(stop.properties))
           .addTo(mapInstance);
-      });
-
-      mapInstance.on('click', 'bus-markers', (e) => {
-        showBusPopup(mapInstance, e.features[0].properties.busId);
+        // Stop cards don't move, so they're held only so the next tap closes them
+        card.on('close', () => {
+          if (busPopupRef.current?.popup === card) busPopupRef.current = null;
+        });
+        busPopupRef.current = { busId: null, popup: card };
       });
 
       for (const layer of ['route-stops', 'bus-markers']) {
@@ -323,7 +359,7 @@ function App() {
 
     // Keep an open vehicle popup with its vehicle
     const open = busPopupRef.current;
-    if (open) {
+    if (open?.busId) {
       const feature = data.buses.features.find((f) => f.properties.busId === open.busId);
       const vehicle = data.vehicles.find((v) => v.id === open.busId);
       if (feature && vehicle) {

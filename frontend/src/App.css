@@ -42,34 +42,74 @@
   height: 100%;
 }
 
-.maplibregl-popup-close-button {
-  padding: 4px 8px;
+/* Map info cards (bus and stop details). Never put "popup" in these class
+   names: content blockers hide anything matching it. See mapCard.js. */
+.map-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 240px;
+  pointer-events: auto;
+  cursor: auto;
+  z-index: 3;
 }
 
-/* Map popups */
-.popup {
+.map-card-body {
+  position: relative;
+  background: #fff;
+  color: #222;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  padding: 12px 14px;
+}
+
+.map-card-tip {
+  width: 0;
+  height: 0;
+  border: 10px solid transparent;
+  border-top-color: #fff;
+  border-bottom: none;
+}
+
+/* 44px tap area for the close button, drawn small in the corner */
+.map-card-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px 0 0;
+  border: none;
+  background: transparent;
+  color: #444;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.map-card-content {
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
-.popup-title {
+.map-card-title {
   display: block;
-  padding-right: 16px;
+  padding-right: 24px;
 }
 
-.popup-muted {
+.map-card-muted {
   color: #666;
 }
 
-.popup-live-dot,
-.popup-late {
+.map-card-live-dot,
+.map-card-late {
   color: #e53935;
 }
 
-.popup-early {
+.map-card-early {
   color: #2e7d32;
 }
 
-.popup-scheduled-dot {
+.map-card-scheduled-dot {
   color: #757575;
 }
