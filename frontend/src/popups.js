@@ -34,6 +34,10 @@ export function busPopupContent(vehicle, isTestMode) {
   const title = isTestMode ? `Test ${kind} ${vehicle.id}` : vehicle.name || `Holiday ${kind}`;
   root.append(el('strong', 'map-card-title', title));
 
+  if (isTestMode && vehicle.name) {
+    root.append(el('div', 'popup-line popup-muted', `Previewing the ${vehicle.name} theme`));
+  }
+
   if (!isTestMode) {
     const details = [`${kind} ${vehicle.id}`];
     if (vehicle.district) details.push(`${vehicle.district} District`);

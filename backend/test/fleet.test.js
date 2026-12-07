@@ -15,7 +15,7 @@ test('vehicles get a type, color and null theme by default', () => {
     ],
   });
   assert.deepEqual(vehicles[0], {
-    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], ridesFrom: null,
+    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], tag: null, ridesFrom: null,
   });
   assert.equal(vehicles[1].type, 'trolley');
   assert.equal(vehicles[1].name, 'Home Alone');
@@ -66,4 +66,13 @@ test('a video is given as a Vimeo link', () => {
   );
   assert.throws(() => parseFleet({ vehicles: [], video: 'https://example.com/clip.mp4' }), /Vimeo/);
   assert.throws(() => parseFleet({ vehicles: [], video: { title: 'No link' } }), /Vimeo/);
+});
+
+test('a vehicle can carry a theme name tag in its own colors', () => {
+  const { vehicles } = parseFleet({
+    vehicles: [{ id: '3252', tag: { text: 'Bluey', bg: '#8dd0f5', fg: '#1d3c78' } }],
+  });
+  assert.deepEqual(vehicles[0].tag, { text: 'Bluey', bg: '#8dd0f5', fg: '#1d3c78', border: '#1d3c78', stripes: null });
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', tag: { text: 'X', bg: 'blue', fg: '#000000' } }] }), /invalid tag bg/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', tag: { bg: '#000000', fg: '#000000' } }] }), /tag with no text/);
 });

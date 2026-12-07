@@ -13,6 +13,7 @@ import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
 import { MapCard } from './mapCard';
 import { addHopLayers, hopVehicle } from './busHop';
+import { addTagLayer, ensureTagImages } from './tags';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -283,6 +284,7 @@ function App() {
       }
 
       if (removed) return;
+      addTagLayer(mapInstance, VEHICLE_OPACITY);
       addHopLayers(mapInstance);
 
       // One tap handler for everything tappable. Fingers are wider than the
@@ -308,7 +310,7 @@ function App() {
           return best;
         };
 
-        const vehicle = nearest(mapInstance.queryRenderedFeatures(area, { layers: ['bus-markers'] }));
+        const vehicle = nearest(mapInstance.queryRenderedFeatures(area, { layers: ['bus-markers', 'bus-tags'] }));
         // Any tap on the map closes the card that's open, like a popup would
         busPopupRef.current?.popup.remove();
         if (vehicle) {
@@ -341,7 +343,7 @@ function App() {
         busPopupRef.current = { busId: null, popup: card };
       });
 
-      for (const layer of ['route-stops', 'bus-markers']) {
+      for (const layer of ['route-stops', 'bus-markers', 'bus-tags']) {
         mapInstance.on('mouseenter', layer, () => {
           mapInstance.getCanvas().style.cursor = 'pointer';
         });
@@ -369,6 +371,7 @@ function App() {
 
     map.getSource('routes').setData(data.routes);
     map.getSource('buses').setData(data.buses);
+    ensureTagImages(map, data.vehicles);
 
     // Keep an open vehicle popup with its vehicle
     const open = busPopupRef.current;
