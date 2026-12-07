@@ -8,6 +8,7 @@ import Welcome from './Welcome';
 import StatusBanner from './StatusBanner';
 import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
+import { addTagLayer, ensureTagImages } from './tags';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -269,6 +270,9 @@ function App() {
         });
       }
 
+      if (removed) return;
+      addTagLayer(mapInstance, VEHICLE_OPACITY);
+
       // Stop popups. Details are read from the latest data rather than the
       // rendered feature, which doesn't carry empty values faithfully.
       mapInstance.on('click', 'route-stops', (e) => {
@@ -288,11 +292,14 @@ function App() {
           .addTo(mapInstance);
       });
 
-      mapInstance.on('click', 'bus-markers', (e) => {
-        showBusPopup(mapInstance, e.features[0].properties.busId);
-      });
+      // A vehicle's name tag opens the same popup as the vehicle
+      for (const layer of ['bus-markers', 'bus-tags']) {
+        mapInstance.on('click', layer, (e) => {
+          showBusPopup(mapInstance, e.features[0].properties.busId);
+        });
+      }
 
-      for (const layer of ['route-stops', 'bus-markers']) {
+      for (const layer of ['route-stops', 'bus-markers', 'bus-tags']) {
         mapInstance.on('mouseenter', layer, () => {
           mapInstance.getCanvas().style.cursor = 'pointer';
         });
@@ -320,6 +327,7 @@ function App() {
 
     map.getSource('routes').setData(data.routes);
     map.getSource('buses').setData(data.buses);
+    ensureTagImages(map, data.vehicles);
 
     // Keep an open vehicle popup with its vehicle
     const open = busPopupRef.current;
