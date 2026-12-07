@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import SnowfallOverlay from './SnowfallOverlay';
+import StringLights from './StringLights';
 import Sidebar from './Sidebar';
 import ComingSoon from './ComingSoon';
 import Welcome from './Welcome';
@@ -392,6 +393,7 @@ function App() {
         </button>
         <span className="title-text">{emojis[0]} Festibus Tracker {emojis[1]}</span>
         <div className="title-bar-spacer" />
+        <StringLights />
       </header>
       <div className="map-wrapper">
         <div ref={mapContainer} className="map-container" />

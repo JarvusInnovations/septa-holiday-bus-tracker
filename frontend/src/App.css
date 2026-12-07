@@ -18,6 +18,8 @@
   justify-content: center;
   align-items: center;
   position: relative;
+  /* Above the map and status banner so the string lights hang over them */
+  z-index: 895;
   transition: box-shadow 0.3s ease;
 }
 

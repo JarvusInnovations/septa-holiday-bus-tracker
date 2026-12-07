@@ -1,6 +1,7 @@
 .status-banner {
   position: absolute;
-  top: 12px;
+  /* Clear of the string lights hanging from the title bar */
+  top: 30px;
   /* Leave room for the map controls in the top right corner */
   left: 12px;
   right: 56px;
