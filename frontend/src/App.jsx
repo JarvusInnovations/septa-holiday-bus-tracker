@@ -9,6 +9,7 @@ import StatusBanner from './StatusBanner';
 import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
 import { MapCard } from './mapCard';
+import { addHopLayers, hopVehicle } from './busHop';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -114,7 +115,7 @@ function App() {
     if (!feature || !vehicle) return null;
 
     busPopupRef.current?.popup.remove();
-    const popup = new MapCard({ offsetY: -20 })
+    const popup = new MapCard({ offsetY: -44 })
       .setLngLat(feature.geometry.coordinates)
       .setDOMContent(busPopupContent(vehicle, isTestMode))
       .addTo(mapInstance);
@@ -273,6 +274,9 @@ function App() {
         });
       }
 
+      if (removed) return;
+      addHopLayers(mapInstance);
+
       // One tap handler for everything tappable. Fingers are wider than the
       // icons, so look around the tap point and take the nearest thing,
       // preferring vehicles over the stops along their routes.
@@ -301,6 +305,7 @@ function App() {
         busPopupRef.current?.popup.remove();
         if (vehicle) {
           showBusPopup(mapInstance, vehicle.properties.busId);
+          hopVehicle(mapInstance, vehicle.properties.busId);
           return;
         }
 
@@ -398,6 +403,7 @@ function App() {
       if (!feature) return;
 
       setSidebarOpen(false);
+      map.once('moveend', () => hopVehicle(map, busId));
       map.flyTo({
         center: feature.geometry.coordinates,
         zoom: Math.max(map.getZoom(), FOCUS_ZOOM),
