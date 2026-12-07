@@ -98,6 +98,8 @@ export function parseFleet(raw) {
       // The decoration theme; may not be announced yet
       name: entry.name || null,
       color: entry.color || VEHICLE_COLORS[index % VEHICLE_COLORS.length],
+      // Theme name tag shown beside the vehicle, in the theme's own colors
+      tag: parseTag(entry.tag, id),
       ridesFrom: parseRidesFrom(entry.ridesFrom, id),
     };
   });
@@ -118,6 +120,24 @@ export function parseFleet(raw) {
   }
 
   return { vehicles, notice, video: parseVideo(raw.video) };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function parseTag(tag, id) {
+  if (tag == null) return null;
+  const text = typeof tag?.text === 'string' ? tag.text.trim() : '';
+  if (!text || text.length > 24) {
+    throw new Error(`fleet vehicle ${id} has a tag with no text, or text over 24 characters`);
+  }
+  const colors = { bg: tag.bg, fg: tag.fg, border: tag.border ?? tag.fg, stripes: tag.stripes ?? null };
+  for (const [key, value] of Object.entries(colors)) {
+    if (value == null && key === 'stripes') continue;
+    if (typeof value !== 'string' || !HEX.test(value)) {
+      throw new Error(`fleet vehicle ${id} has an invalid tag ${key} color "${value}" (use #rrggbb)`);
+    }
+  }
+  return { text, ...colors };
 }
 
 /** The notice text to show right now, if one is set and currently in effect. */

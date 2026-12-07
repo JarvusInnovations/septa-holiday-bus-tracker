@@ -90,12 +90,16 @@ function pickTestFleet(reporting) {
     ...shuffle(buses).slice(0, TEST_BUS_COUNT),
     ...shuffle(trolleys).slice(0, TEST_TROLLEY_COUNT),
   ];
+  const themed = getFleet()
+    .vehicles.filter((v) => v.tag)
+    .map((v) => ({ name: v.name, color: v.color, tag: v.tag }));
   testFleet = ids.map((id, index) => ({
     id,
     type: guessVehicleType(id),
     district: null,
-    name: null,
     color: VEHICLE_COLORS[index % VEHICLE_COLORS.length],
+    // Borrow the real fleet's themes (colors and name tag) so they can be previewed in test mode
+    ...(themed.length ? themed[index % themed.length] : { name: null, tag: null }),
   }));
   console.log(`[Test mode] Selected ${ids.length} test vehicles: ${ids.join(', ')}`);
 }
@@ -158,6 +162,7 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
       district: record.entry.district,
       name: record.entry.name,
       color: record.entry.color,
+      tag: record.entry.tag ?? null,
       status: record.status,
       routeId: record.status === 'in_service' ? getRouteName(record.routeId || trip?.routeId || null) : null,
       destination: record.status === 'in_service' ? trip?.headsign || null : null,
@@ -170,7 +175,8 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
   records.forEach((record, index) => {
     if (record.status === 'not_reporting') return;
 
-    const { id, ...properties } = vehicles[index];
+    // The tag's colors live on the vehicle list; the map only needs its text
+    const { id, tag, ...properties } = vehicles[index];
     features.push({
       type: 'Feature',
       geometry: {
@@ -181,6 +187,7 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
         busId: id,
         ...properties,
         vehicleType: properties.type,
+        tagText: tag?.text ?? null,
       },
     });
   });
