@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import './StringLights.css';
+import { BULB_COLORS as COLORS } from './stopLights';
 
-// Classic C9 bulb colors
-const COLORS = ['#ff3b3b', '#2ee66b', '#ffd23f', '#3fa9ff', '#ff8c2e'];
 // Distance between the points where the wire is tacked up
 const SWAG = 64;
 // How far each swag droops between tacks

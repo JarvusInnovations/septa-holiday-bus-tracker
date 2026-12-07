@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import SnowfallOverlay from './SnowfallOverlay';
 import StringLights from './StringLights';
+import { addBulbImages, bulbColorExpression, bulbImageExpression, twinkleExpression, GLOW_OFFSET } from './stopLights';
 import Sidebar from './Sidebar';
 import ComingSoon from './ComingSoon';
 import Welcome from './Welcome';
@@ -21,7 +22,6 @@ const EMPTY_GEOJSON = { type: 'FeatureCollection', features: [] };
 
 const HOLIDAY_EMOJIS = ['🎅', '🎄', '🎁', '✨', '☃︎', '❄️', '🦌', '☃️', '🎀', '🕯️', '🎅🏼', '🤶'];
 
-const CHRISTMAS_COLORS = ['#228b22', '#c41e3a']; // Green, Red
 
 const WELCOME_STORAGE_KEY = 'festibus-welcome-seen';
 
@@ -61,15 +61,6 @@ function markWelcomeSeen() {
   } catch {
     // Nothing to do
   }
-}
-
-function stopColorExpression(offset) {
-  return [
-    'match',
-    ['%', ['get', 'stopSequence'], 2],
-    0, CHRISTMAS_COLORS[offset % 2],
-    CHRISTMAS_COLORS[(1 + offset) % 2],
-  ];
 }
 
 function App() {
@@ -178,7 +169,9 @@ function App() {
         },
       });
 
-      // Glow effect layer (rendered behind the main stops)
+      addBulbImages(mapInstance);
+
+      // Glow behind each bulb, lighting up the map around it
       mapInstance.addLayer({
         id: 'route-stops-glow',
         type: 'circle',
@@ -187,37 +180,40 @@ function App() {
         minzoom: 8,
         paint: {
           // Scale with zoom so the lights read zoomed out without blobbing together
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 10, 7, 13, 20],
-          'circle-color': stopColorExpression(0),
-          'circle-blur': 1.2,
-          'circle-opacity': 0.6,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 10, 6, 13, 14],
+          'circle-color': bulbColorExpression,
+          'circle-blur': 1,
+          'circle-opacity': twinkleExpression(0, 0.15, 0.55),
+          'circle-translate': ['interpolate', ['linear'], ['zoom'], 8, ['literal', [0, 3]], 13, ['literal', GLOW_OFFSET]],
         },
       });
 
-      // Stop markers as festive ornaments (alternating red, green)
+      // Stop markers as Christmas bulbs hanging from each stop
       mapInstance.addLayer({
         id: 'route-stops',
-        type: 'circle',
+        type: 'symbol',
         source: 'routes',
         filter: ['==', ['get', 'type'], 'stop'],
         minzoom: 8,
+        layout: {
+          'icon-image': bulbImageExpression,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 10, 0.6, 13, 1],
+          'icon-anchor': 'top',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 10, 3, 13, 8],
-          'circle-color': stopColorExpression(0),
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 0.75, 13, 2],
-          'circle-opacity': 0.9,
+          'icon-opacity': twinkleExpression(0, 0.55, 1),
         },
       });
 
-      // Twinkling lights animation - cycle colors every 1000ms
-      let colorOffset = 0;
+      // Twinkle: a different third of the bulbs dims on each tick
+      let tick = 0;
       lightsInterval = setInterval(() => {
-        colorOffset = (colorOffset + 1) % 2;
-        const colorExpr = stopColorExpression(colorOffset);
-        mapInstance.setPaintProperty('route-stops', 'circle-color', colorExpr);
-        mapInstance.setPaintProperty('route-stops-glow', 'circle-color', colorExpr);
-      }, 1000);
+        tick = (tick + 1) % 3;
+        mapInstance.setPaintProperty('route-stops', 'icon-opacity', twinkleExpression(tick, 0.55, 1));
+        mapInstance.setPaintProperty('route-stops-glow', 'circle-opacity', twinkleExpression(tick, 0.15, 0.55));
+      }, 700);
 
       // Vehicle markers: bus and trolley icons as SDF for dynamic coloring
       try {
