@@ -12,6 +12,9 @@ const FASCIA = 11;
 // Where the snow blanket meets the board, and how high it lies on the roof
 const SNOW_LIP = 2;
 const BLANKET_TOP = -10;
+// Icicles finish growing back within this long (latest delay + longest
+// grow), about when the bigger snow lumps finish piling back up
+const ICE_REGROW_MS = 5000;
 
 /**
  * The front edge of a Christmas village roof under the title bar: a wooden
@@ -33,14 +36,31 @@ export default function VillageEave({ shake = 0 }) {
     return () => observer.disconnect();
   }, []);
 
-  // Every fifth shake: 'settled' → 'falling' → 'regrow', for the icicles
+  // Every fifth shake: 'settled' → 'falling' → 'regrow' → 'settled', for the
+  // icicles. Only shakes while they hang fully grown count toward the fifth,
+  // so they can't drop again until they're back.
   const [icePhase, setIcePhase] = useState('settled');
+  const [iceSeed, setIceSeed] = useState(0);
+  const shakesSinceRegrown = useRef(0);
   useEffect(() => {
-    if (!shake || shake % 5 !== 0) return undefined;
+    if (!shake || icePhase !== 'settled') return;
+    shakesSinceRegrown.current += 1;
+    if (shakesSinceRegrown.current < 5) return;
+    shakesSinceRegrown.current = 0;
+    setIceSeed(shake);
     setIcePhase('falling');
-    const toRegrow = setTimeout(() => setIcePhase('regrow'), 1600);
-    return () => clearTimeout(toRegrow);
+    // icePhase is read only to gate counting; it changing isn't a shake
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shake]);
+
+  // The phase timers hang off the phase, not the shake, so more taps can't
+  // cancel them and strand the icicles mid-drop
+  useEffect(() => {
+    if (icePhase === 'settled') return undefined;
+    const next = icePhase === 'falling' ? 'regrow' : 'settled';
+    const timer = setTimeout(() => setIcePhase(next), icePhase === 'falling' ? 1600 : ICE_REGROW_MS);
+    return () => clearTimeout(timer);
+  }, [icePhase]);
 
   // 'settled' → 'falling' (snow drops off) → 'regrow' (snow builds back up)
   const [phase, setPhase] = useState('settled');
@@ -134,7 +154,7 @@ export default function VillageEave({ shake = 0 }) {
           <rect x="0" y="0" width={width} height={FASCIA} fill="url(#eave-wood)" />
           <line x1="0" y1={FASCIA * 0.55} x2={width} y2={FASCIA * 0.55} stroke="#7d5434" strokeWidth="0.75" opacity="0.6" />
           <line x1="0" y1={FASCIA - 0.5} x2={width} y2={FASCIA - 0.5} stroke="#2a180c" strokeWidth="1" />
-          <g key={`ice-${shake}-${icePhase}`} className={`eave-ice eave-ice-${icePhase}`}>
+          <g key={`ice-${iceSeed}-${icePhase}`} className={`eave-ice eave-ice-${icePhase}`}>
           {icicles.map((c, i) => (
             <path
               key={i}
@@ -142,14 +162,14 @@ export default function VillageEave({ shake = 0 }) {
               style={
                 icePhase === 'falling'
                   ? {
-                      animationDelay: `${seeded(i + 600 + shake) * 0.5}s`,
-                      '--spin': `${(seeded(i + 700 + shake) - 0.5) * 70}deg`,
-                      '--fall': `${120 + seeded(i + 800 + shake) * 200}px`,
+                      animationDelay: `${seeded(i + 600 + iceSeed) * 0.5}s`,
+                      '--spin': `${(seeded(i + 700 + iceSeed) - 0.5) * 70}deg`,
+                      '--fall': `${120 + seeded(i + 800 + iceSeed) * 200}px`,
                     }
                   : icePhase === 'regrow'
                     ? {
-                        animationDelay: `${seeded(i + 900 + shake) * 4}s`,
-                        animationDuration: `${6 + seeded(i + 1000 + shake) * 6}s`,
+                        animationDelay: `${seeded(i + 900 + iceSeed) * 1.5}s`,
+                        animationDuration: `${2 + seeded(i + 1000 + iceSeed) * 1.5}s`,
                       }
                     : undefined
               }
