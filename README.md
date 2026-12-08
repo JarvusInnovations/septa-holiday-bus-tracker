@@ -67,6 +67,7 @@ The decorated vehicles are listed in one place, `backend/config/fleet.json`. The
 - `type` is `bus` or `trolley`. If left out, numbers in the 9000s are treated as trolleys.
 - `name` is the decoration theme. Leave it out until it's announced.
 - `color` is the marker color. If left out, one is assigned.
+- `tag` is the theme's name tag, shown beside the vehicle in the theme's own colors: `{ "text": "Star Wars", "bg": "#000000", "fg": "#ffe81f", "border": "#ffe81f" }`. Colors are `#rrggbb`; `border` defaults to `fg`, and an optional `stripes` color draws candy-cane stripes. Leave it out for no tag. Test mode borrows the fleet's tags and colors so they can be previewed.
 - `ridesFrom` is the first day the vehicle carries riders (`YYYY-MM-DD`, Philadelphia time), for a vehicle that is decorated before it enters service, such as a bus on display first. Until that day the vehicle is still tracked, the sidebar says "From Dec 21" instead of "Parked" or "Not out", its popup says when it starts carrying riders, and the welcome card says which vehicles are carrying riders now. From that day it is shown like the rest, with no edit or release needed. Leave it out for vehicles already in service.
 
 The sidebar lists vehicles in the order they appear in the file.

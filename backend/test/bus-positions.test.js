@@ -42,6 +42,7 @@ test('a vehicle on a trip is in service, with its route and destination', () => 
     district: 'Callowhill',
     name: 'Santa Paws',
     color: FLEET[0].color,
+    tag: null,
     status: 'in_service',
     routeId: '47',
     destination: 'Back to A',
