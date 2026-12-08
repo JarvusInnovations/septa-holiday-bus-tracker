@@ -1,0 +1,165 @@
+.village-eave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 9px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.village-eave svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Tap the title: the roof shakes, the snow slides off, then builds back up */
+.eave-snow,
+.eave-snow-lump {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+.eave-snow-falling {
+  animation: eave-snow-drop 0.45s ease-in forwards;
+}
+
+@keyframes eave-snow-drop {
+  to {
+    transform: translateY(14px) scaleY(0.4);
+    opacity: 0;
+  }
+}
+
+/* Rebuild: a thin base covers the edge first, then each lump piles back on
+   at its own pace, so the snow comes back lumpy rather than as one line */
+.eave-snow-regrow .eave-snow-base {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eave-snow-base 1.4s ease-out both;
+}
+
+.eave-snow-regrow .eave-snow-lump {
+  animation-name: eave-snow-lump;
+  animation-timing-function: cubic-bezier(0.25, 0.8, 0.35, 1.05);
+  animation-fill-mode: both;
+}
+
+/* The blanket settles back from the board upward */
+@keyframes eave-snow-base {
+  from {
+    transform: scaleY(0.25);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes eave-snow-lump {
+  0% {
+    transform: scale(0.5, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+}
+
+.eave-clump {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: #fbfdff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation-name: eave-clump-fall;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6);
+  animation-fill-mode: both;
+}
+
+@keyframes eave-clump-fall {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(var(--drift), var(--fall)) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eave-snow-falling,
+  .eave-snow-regrow .eave-snow-base,
+  .eave-snow-regrow .eave-snow-lump {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+  .eave-clump {
+    display: none;
+  }
+}
+
+/* Every fifth shake the icicles snap off, tumble down, then regrow slowly */
+.eave-icicle {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+.eave-ice-falling .eave-icicle {
+  animation: eave-icicle-fall 1.1s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+
+.eave-ice-regrow .eave-icicle {
+  animation-name: eave-icicle-regrow;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.4, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes eave-icicle-fall {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  12% {
+    transform: translate(0, 1px) rotate(calc(var(--spin) * 0.1));
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, var(--fall)) rotate(var(--spin));
+    opacity: 0;
+  }
+}
+
+@keyframes eave-icicle-regrow {
+  from {
+    transform: scale(0.4, 0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eave-ice-falling .eave-icicle,
+  .eave-ice-regrow .eave-icicle {
+    animation: none;
+  }
+}
