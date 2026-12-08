@@ -1,0 +1,64 @@
+.string-lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 40px;
+  margin-top: -4px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.string-lights svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.string-lights .bulb {
+  position: absolute;
+  width: 10px;
+  height: 15px;
+  border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #fff8 0 15%, transparent 40%), var(--c);
+  box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 70%, transparent);
+  transform-origin: 50% -4px;
+  transform: rotate(var(--tilt));
+  animation: bulb-twinkle 3s ease-in-out infinite;
+}
+
+/* Socket */
+.string-lights .bulb::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 2px;
+  width: 6px;
+  height: 5px;
+  border-radius: 1px;
+  background: #1c3a24;
+}
+
+@keyframes bulb-twinkle {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1.15);
+  }
+  50% {
+    opacity: 0.45;
+    filter: brightness(0.75);
+    box-shadow: 0 0 3px 0 color-mix(in srgb, var(--c) 50%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .string-lights .bulb {
+    animation: none;
+  }
+}
+
+/* Keep the map controls clear of the bulbs */
+.maplibregl-ctrl-top-right {
+  top: 20px;
+}
