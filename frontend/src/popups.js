@@ -35,7 +35,7 @@ export function busPopupContent(vehicle, isTestMode) {
   root.append(el('strong', 'map-card-title', title));
 
   if (isTestMode && vehicle.name) {
-    root.append(el('div', 'popup-line popup-muted', `Previewing the ${vehicle.name} theme`));
+    root.append(el('div', 'map-card-line map-card-muted', `Previewing the ${vehicle.name} theme`));
   }
 
   if (!isTestMode) {
