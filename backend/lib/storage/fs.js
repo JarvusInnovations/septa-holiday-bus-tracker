@@ -2,7 +2,8 @@
 // development and tests. Create-only writes use an exclusive hard link, so
 // they are atomic like the bucket's.
 
-import { mkdir, writeFile, rename, link, unlink, readFile, readdir, rm, access } from 'node:fs/promises';
+import { mkdir, writeFile, rename, link, unlink, readFile, readdir, rm, access, open } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
@@ -69,7 +70,7 @@ export function fsStorage(root) {
         for (const entry of entries) {
           const name = base ? `${base}/${entry.name}` : entry.name;
           if (entry.isDirectory()) await walk(path.join(dir, entry.name), name);
-          else if (!entry.name.endsWith('.tmp') && name.startsWith(prefix)) names.push(name);
+          else if (!entry.name.endsWith('.tmp') && !entry.name.endsWith('.lock') && name.startsWith(prefix)) names.push(name);
         }
       }
       // Start from the deepest whole folder in the prefix
@@ -80,6 +81,35 @@ export function fsStorage(root) {
 
     async delete(name) {
       await rm(pathOf(name), { force: true });
+    },
+
+    // A local file has no generation number, so a version is the hash of its
+    // contents; a replace holds an exclusive lock file while it compares and swaps
+    async getVersioned(name) {
+      const data = await this.get(name);
+      return data == null ? null : { data, generation: createHash('sha256').update(data).digest('hex') };
+    },
+
+    async replaceIf(name, data, generation) {
+      const target = pathOf(name);
+      const lock = `${target}.lock`;
+      let handle;
+      try {
+        handle = await open(lock, 'wx');
+      } catch (error) {
+        if (error.code === 'EEXIST') return false;
+        throw error;
+      }
+      try {
+        const current = await this.getVersioned(name);
+        if (!current || current.generation !== generation) return false;
+        const { tmp } = await staged(name, data);
+        await rename(tmp, target);
+        return true;
+      } finally {
+        await handle.close();
+        await unlink(lock);
+      }
     },
 
     async readStream(name) {

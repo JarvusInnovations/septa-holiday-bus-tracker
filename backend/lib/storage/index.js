@@ -9,6 +9,9 @@
 //   list(prefix)              -> object names that start with prefix, sorted
 //   delete(name)              -> remove; no error if it is already gone
 //   readStream(name)          -> a readable stream, or null if there is no such object
+//   getVersioned(name)        -> { data, generation }, or null; generation identifies this version
+//   replaceIf(name, data, generation)
+//                             -> true if written, false if the object changed (or went) since that version
 
 export class StorageNotConfiguredError extends Error {
   constructor() {
