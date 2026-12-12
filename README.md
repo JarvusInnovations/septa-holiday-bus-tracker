@@ -8,7 +8,7 @@ Track SEPTA's decorated holiday buses in real-time across Philadelphia. See wher
 
 ```
 ├── backend/          # Fastify API server
-│   ├── bin/          # Scripts (GTFS download)
+│   ├── bin/          # Scripts (GTFS download, game standings)
 │   ├── config/       # The decorated fleet (fleet.json)
 │   ├── data/gtfs/    # Downloaded GTFS schedule data
 │   ├── lib/          # Feed polling, schedule loading and route prediction
@@ -101,6 +101,58 @@ To show a banner on the map (for example on a night when the whole fleet is on d
 }
 ```
 
+### Display positions
+
+A vehicle parked on display (such as a bus at LOVE Park) can be given the exact spot it stands, so the map and the game place it there:
+
+```json
+{ "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
+```
+
+- `lat` and `lon` are required. `from` and `until` are Philadelphia dates and include both days; leave either out for no limit that way.
+- `radius` is optional: meters, 300 by default.
+
+A vehicle snaps to its display position only when both hold: the time is inside the display's dates, and the vehicle is either not reporting a current position or reporting one within `radius` of the display position. While snapped it is shown there as parked. A vehicle inside the dates but reporting from farther away (driving in, driving home, moved elsewhere) is shown where it really is, and outside the dates nothing snaps, however close it is. Festibus Spotter's catch check uses the same rule at the time a photo was taken. Adding or changing a display position is a fleet.json change only.
+
+## Festibus Spotter (the photo game)
+
+Riders catch a Festibus by taking a photo of it up close; the tracker works out which vehicle it was from where and when the photo was taken. The design is in [docs/specs/catch-em-all.md](docs/specs/catch-em-all.md).
+
+The game is set by a `game` block in `fleet.json`:
+
+```json
+"game": {
+  "startsAt": null,
+  "endsAt": "2026-12-31T23:59:59-05:00",
+  "uploadsEndAt": "2027-01-03T23:59:59-05:00",
+  "catchRadiusMeters": 150,
+  "winnerReplyDays": 3,
+  "displayStampLabel": "Met at LOVE Park"
+}
+```
+
+- **No `game` block:** the game is off and the tracker behaves as it always has. No database is opened.
+- **`startsAt: null`:** the game is still off for riders, but the tracker opens the game's store and records position history, so the first catches can be checked. **To launch, set `startsAt`** to a time with its offset, like `"2026-12-12T15:00:00-05:00"`. Riders see the Catch button from then.
+- `endsAt` is the last moment a photo can be taken and count. `uploadsEndAt` is when entries close: photos taken in time, and email addresses, can be added until then.
+- Every number the catch check uses is a setting with a default, in `backend/lib/game-config.js` (radius, accuracy limit, the window around a photo's time, how long a parked vehicle stays catchable after it goes quiet, photo size, rate limits).
+- A photo matched to a vehicle before its `ridesFrom` date is a display stamp, marked with `displayStampLabel`. It does not count toward the prizes.
+
+The game keeps its SQLite file and riders' photos in `GAME_DATA_DIR` (default `backend/data/game`; `/data/game` on the cluster's volume, see `kubernetes/volume.yaml`). While the game is configured, last-seen positions come back from its position history after a restart, so they are no longer forgotten.
+
+The API is under `/api/game` (see the spec). The rules and privacy page is at `/#rules`.
+
+### Standings
+
+After entries close, a person runs the standings command where the server's data is (on the cluster, in the pod):
+
+```bash
+cd backend
+node bin/standings.js                    # fix the order once, or print it if already fixed
+node bin/standings.js --remove-catch 42  # remove a catch whose photo doesn't show the vehicle, then work it out again
+```
+
+It ranks riders with an email address by road catches, draws at random within ties, records the order, and prints it with the winners' email addresses and photo files to review. It sends no email: the winners are emailed by hand.
+
 ## What the Map Shows
 
 Each vehicle in the fleet is in one of four states:
@@ -114,7 +166,7 @@ Each vehicle in the fleet is in one of four states:
 
 As a vehicle nears the end of a trip, the start of the next trip it's scheduled to run is drawn as a dashed line.
 
-The last-seen positions are held in memory, so they're forgotten when the server restarts.
+The last-seen positions are held in memory. Without the game they're forgotten when the server restarts; with a `game` block they're read back from the game's position history.
 
 ## Schedule Data
 
@@ -125,7 +177,7 @@ A copy of SEPTA's schedule is baked into the Docker image when it's built. The s
 ## Tests
 
 ```bash
-cd backend && npm test          # unit tests (time, fleet, routing, vehicle status)
+cd backend && npm test          # unit tests (time, fleet, routing, vehicle status, the game)
 cd frontend && npm run lint
 ```
 
