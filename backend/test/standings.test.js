@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankStandings, describeCut } from '../lib/standings.js';
+import { rankStandings, describeCut, countedCatches } from '../lib/standings.js';
 
 const entriesOf = (counts) => counts.map((catches, index) => ({ playerId: index + 1, catches }));
 const drawsOf = (values) => new Map(values.map((draw, index) => [index + 1, draw]));
@@ -49,4 +49,17 @@ test('no tie across the cut, or fewer riders than prizes', () => {
   const few = describeCut(rankStandings(entriesOf([2, 2]), drawsOf([0.3, 0.1])), 3);
   assert.equal(few.winners.length, 2);
   assert.equal(few.tie, null);
+});
+
+test('only real road catches by the last catch day count; stamps and test catches never do', () => {
+  const ends = 1000;
+  const catches = [
+    { kind: 'road', takenAt: 10 },
+    { kind: 'road', takenAt: 20, test: false },
+    { kind: 'road', takenAt: 30, test: true },
+    { kind: 'display', takenAt: 40 },
+    { kind: 'road', takenAt: 2000 },
+    null,
+  ];
+  assert.equal(countedCatches(catches, ends), 2);
 });

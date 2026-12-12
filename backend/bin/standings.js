@@ -22,7 +22,7 @@ import { randomInt } from 'node:crypto';
 import { getFleet } from '../lib/fleet.js';
 import { createStorage, getJson } from '../lib/storage/index.js';
 import { GameStore, parseCatchId } from '../lib/game-store.js';
-import { rankStandings, describeCut } from '../lib/standings.js';
+import { rankStandings, describeCut, countedCatches } from '../lib/standings.js';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -69,8 +69,8 @@ async function entries() {
     names.map(async (name) => {
       const key = name.split('/')[1];
       if (!players.has(key)) return;
-      const entry = await getJson(storage, name);
-      if (entry && entry.takenAt <= game.endsAt) counts.set(key, counts.get(key) + 1);
+      // Test catches never count, like display stamps
+      counts.set(key, counts.get(key) + countedCatches([await getJson(storage, name)], game.endsAt));
     })
   );
   return { players, list: [...counts].map(([playerKey, catches]) => ({ playerId: playerKey, catches })) };
@@ -135,7 +135,7 @@ if (winners.length > 0) {
   for (const winner of winners) {
     console.log(`\n  Place ${winner.place}, ${winner.email}`);
     for (const entry of await store.catchesFor(winner.playerKey)) {
-      if (entry.kind !== 'road' || entry.takenAt > game.endsAt) continue;
+      if (entry.kind !== 'road' || entry.test || entry.takenAt > game.endsAt) continue;
       console.log(`    catch ${winner.playerKey}/${entry.id}  ${new Date(entry.takenAt).toISOString()}  ${entry.photo}`);
     }
   }

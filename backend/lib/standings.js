@@ -36,3 +36,11 @@ export function describeCut(order, prizes) {
   const places = winners.filter((entry) => entry.catches === last.catches).length;
   return { winners, tie: { catches: last.catches, tied, places } };
 }
+
+/**
+ * How many vehicles a rider caught on the road by the last catch day, from
+ * their catch records. Display stamps and test catches never count.
+ */
+export function countedCatches(catches, endsAt) {
+  return catches.filter((c) => c && c.kind === 'road' && !c.test && c.takenAt <= endsAt).length;
+}

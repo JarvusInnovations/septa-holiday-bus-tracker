@@ -10,7 +10,7 @@ import { gameStatus, acceptsCatches } from '../lib/game-config.js';
 import { checkCatch, catchLocation } from '../lib/catch-check.js';
 import { newToken, hashToken, tokenFromHeader, normalizeEmail } from '../lib/players.js';
 import { RateLimiter } from '../lib/rate-limit.js';
-import { openGame, gameIsPublic } from '../lib/game-runtime.js';
+import { openGame, gameIsPublic, gameTestMode } from '../lib/game-runtime.js';
 
 // Photo handling loads sharp, a native module; only load it when a photo arrives
 const photoTools = () => import('../lib/photo-meta.js');
@@ -33,9 +33,24 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+/**
+ * A tester's override from a catch request: one fleet vehicle placed at given
+ * coordinates, for this request's check only. Null when test mode is off or
+ * anything is out of place (then the request is checked as a normal one).
+ */
+export function testOverride(fields, fleet, enabled) {
+  if (!enabled || !fields.testBus) return null;
+  const latitude = toNumber(fields.testLat);
+  const longitude = toNumber(fields.testLon);
+  if (latitude == null || longitude == null || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  if (!fleet.vehicles.some((v) => v.id === fields.testBus)) return null;
+  return { vehicleId: fields.testBus, latitude, longitude };
+}
+
 function catchView(entry) {
   return {
     id: entry.id,
+    test: Boolean(entry.test),
     vehicleId: entry.vehicleId ?? null,
     kind: entry.kind ?? null,
     takenAt: new Date(entry.takenAt).toISOString(),
@@ -50,11 +65,14 @@ function playerView(player) {
   return player && { email: player.email, photoPermission: player.photoPermission };
 }
 
+// Test catches are shown in the collection but never counted
 function progressOf(catches, fleet) {
   const ids = new Set(fleet.vehicles.map((v) => v.id));
+  const real = catches.filter((c) => !c.test && ids.has(c.vehicleId));
   return {
-    road: catches.filter((c) => c.kind === 'road' && ids.has(c.vehicleId)).length,
-    display: catches.filter((c) => c.kind === 'display' && ids.has(c.vehicleId)).length,
+    road: real.filter((c) => c.kind === 'road').length,
+    display: real.filter((c) => c.kind === 'display').length,
+    test: catches.filter((c) => c.test).length,
     total: fleet.vehicles.length,
   };
 }
@@ -150,6 +168,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     return {
       status: ctx.status,
       public: isPublic,
+      testMode: gameTestMode(),
       settings: {
         startsAt: new Date(ctx.game.startsAt).toISOString(),
         endsAt: new Date(ctx.game.endsAt).toISOString(),
@@ -252,6 +271,10 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       nowMs
     );
 
+    // A tester's override moves one vehicle for this request's check only:
+    // nothing shared changes, and position history is not written
+    const override = testOverride(fields, fleet, gameTestMode());
+    let vehicles = fleet.vehicles;
     let tracks = new Map();
     if (location) {
       const from = location.takenAtMs - (game.windowBeforeSeconds + game.lastSeenParkedHours * 3600) * 1000;
@@ -261,15 +284,24 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
         from,
         to
       );
+      if (override) {
+        tracks = new Map(tracks);
+        tracks.set(override.vehicleId, [
+          { vehicleId: override.vehicleId, firstAt: from, lastAt: to, latitude: override.latitude, longitude: override.longitude, onTrip: false, routeId: null },
+        ]);
+        // Its display position, if any, doesn't apply either
+        vehicles = fleet.vehicles.map((v) => (v.id === override.vehicleId ? { ...v, display: null } : v));
+      }
     }
 
     const outcome = checkCatch({
       location,
       nowMs,
       game,
-      vehicles: fleet.vehicles,
+      vehicles,
       tracks,
-      caught: await store.caughtKeys(player.key),
+      // A real catch may replace a test catch, so only real ones count as held for it
+      caught: await store.caughtKeys(player.key, { realOnly: !override }),
     });
 
     if (outcome.result !== 'caught' && outcome.result !== 'choose') {
@@ -285,6 +317,8 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       longitude: location.longitude,
       source: location.source,
       accuracyM: location.accuracyM,
+      // Made under a tester's override: shown, never counted
+      test: Boolean(override),
     };
 
     if (outcome.result === 'choose') {

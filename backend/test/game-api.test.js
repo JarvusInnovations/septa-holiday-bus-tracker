@@ -148,7 +148,7 @@ test('a catch flow: one match, a choice, a miss, a repeat, and the collection', 
   assert.equal(one.json().catch.kind, 'road');
   assert.equal(one.json().catch.source, 'photo');
   assert.equal(one.json().catch.distanceM, 10);
-  assert.deepEqual(one.json().progress, { road: 1, display: 0, total: 4 });
+  assert.deepEqual(one.json().progress, { road: 1, display: 0, test: 0, total: 4 });
 
   // At City Hall: 9027 (40 m) and 9000 (90 m) both match, and 3230 (120 m) is already caught
   const two = await submit(token, { photo: await photoAt(0) });
@@ -171,7 +171,7 @@ test('a catch flow: one match, a choice, a miss, a repeat, and the collection', 
   });
   assert.equal(chose.json().result, 'caught');
   assert.equal(chose.json().catch.vehicleId, '9000');
-  assert.deepEqual(chose.json().progress, { road: 2, display: 0, total: 4 });
+  assert.deepEqual(chose.json().progress, { road: 2, display: 0, test: 0, total: 4 });
 
   // 600 m north: nothing close; 9000 is the nearest at 510 m
   const miss = await submit(token, { photo: await photoAt(600) });
@@ -186,7 +186,7 @@ test('a catch flow: one match, a choice, a miss, a repeat, and the collection', 
   assert.equal(collection.settings.displayStampLabel, 'Met at LOVE Park');
   assert.deepEqual(collection.catches.map((c) => c.vehicleId).sort(), ['3230', '9000']);
   assert.deepEqual(collection.choosing, []);
-  assert.deepEqual(collection.progress, { road: 2, display: 0, total: 4 });
+  assert.deepEqual(collection.progress, { road: 2, display: 0, test: 0, total: 4 });
 
   // The rider's own photo, and its thumbnail, as JPEG
   const photo = await app.inject({ url: `/api/game/photos/${one.json().catch.id}`, headers: auth(token) });
@@ -243,7 +243,7 @@ test('a photo of a bus before its ridesFrom date is a display stamp', async () =
   assert.equal(res.json().result, 'caught');
   assert.equal(res.json().catch.vehicleId, '3252');
   assert.equal(res.json().catch.kind, 'display');
-  assert.deepEqual(res.json().progress, { road: 0, display: 1, total: 4 });
+  assert.deepEqual(res.json().progress, { road: 0, display: 1, test: 0, total: 4 });
 });
 
 test('email and photo permission can be changed; bad requests are refused', async () => {
@@ -317,4 +317,73 @@ test('a catch waiting on a choice can be given up, and its photo read until then
   // Giving up twice, or a settled catch, finds nothing
   assert.equal((await app.inject({ method: 'DELETE', url: `/api/game/catches/${id}`, headers: auth(token) })).statusCode, 404);
   assert.equal((await app.inject({ method: 'DELETE', url: '/api/game/catches/9027-road', headers: auth(token) })).statusCode, 404);
+});
+
+test('a tester can move one vehicle for their own catch check; it makes a test catch that never counts', async () => {
+  const { token } = (await start()).json();
+  // 2 km east of City Hall: no vehicle is anywhere near
+  const far = { latitude: HERE.latitude, longitude: HERE.longitude + 0.0235 };
+  const photo = await makePhoto(
+    { ...far, taken: '2026:12:22 18:00:00', offset: '-05:00' },
+    { width: 640, height: 480 }
+  );
+  const override = { testBus: '9027', testLat: String(far.latitude), testLon: String(far.longitude) };
+  const before = history.stays.get('9027').length;
+
+  // Without the override: nothing there
+  assert.equal((await submit(token, { photo })).json().result, 'none');
+
+  // Invalid overrides are ignored: the request is checked as a normal one
+  for (const bad of [
+    { ...override, testBus: '4627' },
+    { ...override, testLat: '95' },
+    { ...override, testLon: 'east' },
+    { testBus: '9027' },
+  ]) {
+    assert.equal((await submit(token, { photo, fields: bad })).json().result, 'none', JSON.stringify(bad));
+  }
+
+  // With the switch off, the override is refused
+  process.env.GAME_TEST_MODE = 'false';
+  assert.equal((await submit(token, { photo, fields: override })).json().result, 'none');
+  assert.equal((await app.inject({ url: '/api/game', headers: auth(token) })).json().testMode, false);
+  delete process.env.GAME_TEST_MODE;
+  assert.equal((await app.inject({ url: '/api/game', headers: auth(token) })).json().testMode, true);
+
+  // With it: 9027 counts as standing right there, for this request only
+  const tested = await submit(token, { photo, fields: override });
+  assert.equal(tested.json().result, 'caught');
+  assert.equal(tested.json().catch.vehicleId, '9027');
+  assert.equal(tested.json().catch.test, true);
+  assert.deepEqual(tested.json().progress, { road: 0, display: 0, test: 1, total: 4 });
+
+  // Nothing shared changed: another rider's photo there still finds nothing, and no history was written
+  const other = (await start()).json().token;
+  assert.equal((await submit(other, { photo })).json().result, 'none');
+  assert.equal(history.stays.get('9027').length, before);
+
+  // A second test catch of the same vehicle is a repeat
+  assert.equal((await submit(token, { photo, fields: override })).json().result, 'already_caught');
+
+  // A real catch of the same vehicle replaces the test one
+  const real = await submit(token, { photo: await photoAt(10) });
+  assert.equal(real.json().result, 'choose');
+  const settled = await app.inject({
+    method: 'POST',
+    url: `/api/game/catches/${real.json().catch.id}/choose`,
+    payload: { vehicleId: '9027' },
+    headers: auth(token),
+  });
+  assert.equal(settled.json().result, 'caught');
+  assert.equal(settled.json().catch.test, false);
+  const collection = (await app.inject({ url: '/api/game', headers: auth(token) })).json();
+  assert.deepEqual(collection.catches.filter((c) => c.vehicleId === '9027').map((c) => c.test), [false]);
+  assert.equal(collection.progress.test, 0);
+  assert.equal(collection.progress.road, 1);
+
+  // A test catch never replaces a real one, and a real one never replaces a real one
+  assert.equal((await submit(token, { photo, fields: override })).json().result, 'already_caught');
+  assert.equal((await submit(token, { photo: await photoAt(-125) })).json().result, 'caught');
+  const again = await submit(token, { photo: await photoAt(-125) });
+  assert.equal(again.json().result, 'already_caught');
 });
