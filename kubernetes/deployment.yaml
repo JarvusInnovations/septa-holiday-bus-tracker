@@ -5,7 +5,11 @@ metadata:
   labels:
     app: septa-holiday-bus-tracker
 spec:
+  # One pod only: the game's SQLite volume can be mounted by one pod at a time
   replicas: 1
+  # Stop the old pod before starting the new one, so the volume is free to mount
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: septa-holiday-bus-tracker
@@ -19,6 +23,12 @@ spec:
           image: ghcr.io/jarvusinnovations/septa-holiday-bus-tracker:main
           ports:
             - containerPort: 3000
+          env:
+            - name: GAME_DATA_DIR
+              value: /data/game
+          volumeMounts:
+            - name: game-data
+              mountPath: /data/game
           resources:
             requests:
               memory: "512Mi"
@@ -40,3 +50,7 @@ spec:
               path: /health
               port: 3000
             periodSeconds: 5
+      volumes:
+        - name: game-data
+          persistentVolumeClaim:
+            claimName: septa-holiday-bus-tracker-game

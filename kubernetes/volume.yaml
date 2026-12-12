@@ -1,0 +1,16 @@
+# Festibus Spotter's data: the game's SQLite file, position history and
+# riders' photos. One pod mounts it (ReadWriteOnce), which is why the
+# deployment stays at one replica and replaces its pod with Recreate.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: septa-holiday-bus-tracker-game
+  labels:
+    app: septa-holiday-bus-tracker
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # Photos are stored at about 1600 px (a few hundred KB each)
+      storage: 10Gi
