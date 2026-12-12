@@ -150,8 +150,8 @@ export default function Rules({ settings, onClose }) {
         </p>
         <h3>When it is deleted</h3>
         <p>
-          Email addresses and other contact details are deleted once the season's prizes are settled. All other game
-          data is deleted 60 days after the season ends, apart from totals that identify no one.
+          Game data, your photos included, is deleted automatically 60 days after it is saved, so everything is gone by
+          early March 2027. Email addresses are deleted with it.
         </p>
 
         <h2>Questions</h2>
