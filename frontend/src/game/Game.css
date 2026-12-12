@@ -16,7 +16,8 @@
 .spotter-dock {
   position: absolute;
   left: 50%;
-  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  /* Clear of the map's attribution line */
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 880;
   display: flex;

@@ -40,7 +40,7 @@ export default function SpotterPanel({ game, onStart, onShowRules }) {
             {progress.display > 0 && (
               <span className="spotter-panel-stamps">
                 {' '}
-                · {progress.display} {data.settings.displayStampLabel} {progress.display === 1 ? 'stamp' : 'stamps'}
+                · {progress.display} display {progress.display === 1 ? 'stamp' : 'stamps'}
               </span>
             )}
           </p>
