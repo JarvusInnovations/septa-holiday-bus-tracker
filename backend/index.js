@@ -11,6 +11,7 @@ import { startPolling, getFeedAgeSeconds } from './lib/bus-positions.js';
 import mapDataRoute from './routes/map-data.js';
 import gameRoutes from './routes/game.js';
 import { startGame, closeGame } from './lib/game-runtime.js';
+import { StorageNotConfiguredError } from './lib/storage/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -60,7 +61,12 @@ async function start() {
   try {
     await startGame();
   } catch (error) {
-    // The tracker runs on without the game rather than not at all
+    if (error instanceof StorageNotConfiguredError) {
+      // A configured game with nowhere to keep its data is a deployment mistake: say so now
+      console.error(`[Game] ${error.message}`);
+      process.exit(1);
+    }
+    // Storage unreachable: the tracker runs on, and the game answers 503 until it can open
     console.error('[Game] Could not start the game:', error.message);
   }
 
@@ -78,7 +84,8 @@ async function start() {
 async function shutdown(signal) {
   fastify.log.info(`Received ${signal}, shutting down...`);
   await fastify.close();
-  closeGame();
+  // Write out the last minute of position history
+  await closeGame();
   process.exit(0);
 }
 

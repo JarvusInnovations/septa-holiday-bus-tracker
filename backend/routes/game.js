@@ -1,17 +1,16 @@
 // The API for Festibus Spotter, the photo game. See docs/specs/catch-em-all.md.
 //
 // A player is whoever holds a token, sent as "Authorization: Bearer <token>".
-// A player can only ever read their own collection and photos.
+// A player can only ever read their own collection and photos. Each request
+// reads and writes only the caller's own objects.
 
-import { randomBytes } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
 import multipart from '@fastify/multipart';
 import { getFleet } from '../lib/fleet.js';
 import { gameStatus, acceptsCatches } from '../lib/game-config.js';
 import { checkCatch, catchLocation } from '../lib/catch-check.js';
 import { newToken, hashToken, tokenFromHeader, normalizeEmail } from '../lib/players.js';
 import { RateLimiter } from '../lib/rate-limit.js';
-import { openGame } from '../lib/game-runtime.js';
+import { openGame, gameIsPublic } from '../lib/game-runtime.js';
 
 // Photo handling loads sharp, a native module; only load it when a photo arrives
 const photoTools = () => import('../lib/photo-meta.js');
@@ -37,12 +36,12 @@ function toNumber(value) {
 function catchView(entry) {
   return {
     id: entry.id,
-    vehicleId: entry.vehicleId,
-    kind: entry.kind,
+    vehicleId: entry.vehicleId ?? null,
+    kind: entry.kind ?? null,
     takenAt: new Date(entry.takenAt).toISOString(),
     source: entry.source,
     distanceM: entry.distanceM == null ? null : Math.round(entry.distanceM),
-    routeId: entry.routeId,
+    routeId: entry.routeId ?? null,
     ...(entry.candidates ? { candidates: entry.candidates } : {}),
   };
 }
@@ -52,11 +51,10 @@ function playerView(player) {
 }
 
 function progressOf(catches, fleet) {
-  const settled = catches.filter((c) => c.vehicleId);
   const ids = new Set(fleet.vehicles.map((v) => v.id));
   return {
-    road: settled.filter((c) => c.kind === 'road' && ids.has(c.vehicleId)).length,
-    display: settled.filter((c) => c.kind === 'display' && ids.has(c.vehicleId)).length,
+    road: catches.filter((c) => c.kind === 'road' && ids.has(c.vehicleId)).length,
+    display: catches.filter((c) => c.kind === 'display' && ids.has(c.vehicleId)).length,
     total: fleet.vehicles.length,
   };
 }
@@ -81,12 +79,19 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     return reply.code(429).send({ error: 'too_many_requests', message: 'Too many tries. Wait a few minutes and try again.' });
   }
 
-  /** The caller's player, or null. */
+  // Storage problems answer 503 rather than a bare 500
+  fastify.setErrorHandler((error, request, reply) => {
+    if (error.statusCode && error.statusCode < 500) return reply.send(error);
+    request.log.error(error);
+    return reply.code(503).send({ error: 'unavailable', message: "The game can't be reached right now. Try again soon." });
+  });
+
+  /** The caller's player (or null), and the game's store. */
   async function callerOf(request) {
+    const { store, history } = await openGame();
     const token = tokenFromHeader(request.headers.authorization);
-    if (!token) return { player: null };
-    const { store } = await openGame();
-    return { player: store.playerByTokenHash(hashToken(token)) ?? null, store };
+    const player = token ? await store.getPlayer(hashToken(token)) : null;
+    return { player, store, history };
   }
 
   /**
@@ -108,16 +113,16 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       limited(reply, limiter, `${kind}:${address}`);
       return null;
     }
-    const { player, store } = await callerOf(request);
+    const { player, store, history } = await callerOf(request);
     if (!player) {
       reply.code(401).send({ error: 'no_player', message: 'Start the game first.' });
       return null;
     }
-    if (!limiter.hit(`${kind}:player:${player.id}`, perPlayer, ctx.nowMs)) {
-      limited(reply, limiter, `${kind}:player:${player.id}`);
+    if (!limiter.hit(`${kind}:player:${player.key}`, perPlayer, ctx.nowMs)) {
+      limited(reply, limiter, `${kind}:player:${player.key}`);
       return null;
     }
-    return { ...ctx, player, store };
+    return { ...ctx, player, store, history };
   }
 
   fastify.addHook('onSend', async (request, reply, payload) => {
@@ -125,20 +130,26 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     return payload;
   });
 
-  // Game status and settings, and the caller's collection
+  // Game status and settings, and the caller's collection. "public" says
+  // whether the game is open to everyone or only to testers; it only decides
+  // what the page shows, and gates nothing here.
   fastify.get('/api/game', async (request, reply) => {
     const ctx = context();
+    const isPublic = gameIsPublic();
     if (ctx.status === 'off' || ctx.status === 'upcoming') {
-      return { status: ctx.status };
+      return { status: ctx.status, public: isPublic };
     }
 
     const address = `read:${clientAddress(request)}`;
     if (!limiter.hit(address, ctx.game.readsPerAddress, ctx.nowMs)) return limited(reply, limiter, address);
 
     const { player, store } = await callerOf(request);
-    const catches = player ? store.catchesFor(player.id) : [];
+    const [catches, choosing] = player
+      ? await Promise.all([store.catchesFor(player.key), store.pendingFor(player.key)])
+      : [[], []];
     return {
       status: ctx.status,
+      public: isPublic,
       settings: {
         startsAt: new Date(ctx.game.startsAt).toISOString(),
         endsAt: new Date(ctx.game.endsAt).toISOString(),
@@ -150,8 +161,8 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
         displayStampLabel: ctx.game.displayStampLabel,
       },
       player: playerView(player),
-      catches: catches.filter((c) => c.vehicleId).map(catchView),
-      choosing: catches.filter((c) => !c.vehicleId).map(catchView),
+      catches: catches.map(catchView),
+      choosing: choosing.map(catchView),
       progress: progressOf(catches, ctx.fleet),
     };
   });
@@ -192,12 +203,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
 
       const { store } = await openGame();
       const token = newToken();
-      const player = store.createPlayer({
-        tokenHash: hashToken(token),
-        nowMs: ctx.nowMs,
-        photoPermission,
-        email: cleanEmail,
-      });
+      const player = await store.createPlayer(hashToken(token), { nowMs: ctx.nowMs, photoPermission, email: cleanEmail });
       return { token, player: playerView(player) };
     }
   );
@@ -206,7 +212,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
   fastify.post('/api/game/catches', async (request, reply) => {
     const ctx = await gate(request, reply, 'catch');
     if (!ctx) return reply;
-    const { game, fleet, nowMs, player, store } = ctx;
+    const { game, fleet, nowMs, player, store, history } = ctx;
 
     if (!request.isMultipart()) {
       return reply.code(415).send({ error: 'not_multipart', message: 'Send the photo as a file upload.' });
@@ -250,7 +256,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     if (location) {
       const from = location.takenAtMs - (game.windowBeforeSeconds + game.lastSeenParkedHours * 3600) * 1000;
       const to = location.takenAtMs + (game.windowAfterSeconds + game.reportGapSeconds) * 1000;
-      tracks = store.staysBetween(
+      tracks = await history.staysBetween(
         fleet.vehicles.map((v) => v.id),
         from,
         to
@@ -263,7 +269,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       game,
       vehicles: fleet.vehicles,
       tracks,
-      caught: store.caughtKeys(player.id),
+      caught: await store.caughtKeys(player.key),
     });
 
     if (outcome.result !== 'caught' && outcome.result !== 'choose') {
@@ -271,42 +277,34 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       return outcome;
     }
 
-    const photoKey = randomBytes(16).toString('hex');
-    const { full, thumb } = await preparePhoto(photo, game);
-    store.savePhoto(photoKey, full, thumb);
-
+    const photos = await preparePhoto(photo, game);
     const base = {
-      playerId: player.id,
       takenAt: location.takenAtMs,
       submittedAt: nowMs,
       latitude: location.latitude,
       longitude: location.longitude,
       source: location.source,
       accuracyM: location.accuracyM,
-      photoKey,
     };
 
     if (outcome.result === 'choose') {
-      const entry = store.addCatch({ ...base, candidates: outcome.candidates });
-      return { result: 'choose', catch: catchView(entry), candidates: outcome.candidates };
+      const pending = await store.addPending(player.key, { ...base, candidates: outcome.candidates }, photos);
+      return { result: 'choose', catch: catchView(pending), candidates: outcome.candidates };
     }
 
-    const entry = store.addCatch({
-      ...base,
-      vehicleId: outcome.vehicleId,
-      kind: outcome.kind,
-      distanceM: outcome.distanceM,
-      routeId: outcome.routeId,
-    });
+    const entry = await store.addCatch(
+      player.key,
+      { ...base, vehicleId: outcome.vehicleId, kind: outcome.kind, distanceM: outcome.distanceM, routeId: outcome.routeId },
+      photos
+    );
     if (!entry) {
       // Caught the same vehicle a moment ago, in another tab
-      store.removePhoto(photoKey);
       return { result: 'already_caught', vehicleId: outcome.vehicleId, kind: outcome.kind };
     }
     return {
       result: 'caught',
       catch: catchView(entry),
-      progress: progressOf(store.catchesFor(player.id), fleet),
+      progress: progressOf(await store.catchesFor(player.key), fleet),
     };
   });
 
@@ -315,7 +313,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     '/api/game/catches/:id/choose',
     {
       schema: {
-        params: { type: 'object', properties: { id: { type: 'integer' } } },
+        params: { type: 'object', properties: { id: { type: 'string', maxLength: 40 } } },
         body: { type: 'object', required: ['vehicleId'], properties: { vehicleId: { type: 'string', maxLength: 20 } } },
       },
     },
@@ -324,24 +322,23 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       if (!ctx) return reply;
       const { player, store, fleet } = ctx;
 
-      const entry = store.catch(request.params.id);
-      if (!entry || entry.playerId !== player.id) {
-        return reply.code(404).send({ error: 'not_found', message: "That catch isn't yours, or doesn't exist." });
+      // Looked up under the caller's own key, so someone else's id finds nothing
+      const pending = await store.getPending(player.key, request.params.id);
+      if (!pending) {
+        return reply.code(404).send({ error: 'not_found', message: "That choice isn't yours, or is already settled." });
       }
-      if (!entry.candidates) {
-        return reply.code(409).send({ error: 'settled', message: 'That catch is already settled.' });
-      }
-      const choice = entry.candidates.find((c) => c.vehicleId === request.body.vehicleId);
+      const choice = pending.candidates.find((c) => c.vehicleId === request.body.vehicleId);
       if (!choice) {
         return reply.code(400).send({ error: 'not_a_choice', message: "That vehicle wasn't one of the choices." });
       }
-      if (!store.settleCatch(entry.id, choice)) {
+      const entry = await store.settlePending(player.key, pending, choice);
+      if (!entry) {
         return { result: 'already_caught', vehicleId: choice.vehicleId, kind: choice.kind };
       }
       return {
         result: 'caught',
-        catch: catchView(store.catch(entry.id)),
-        progress: progressOf(store.catchesFor(player.id), fleet),
+        catch: catchView(entry),
+        progress: progressOf(await store.catchesFor(player.key), fleet),
       };
     }
   );
@@ -351,7 +348,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     '/api/game/photos/:id',
     {
       schema: {
-        params: { type: 'object', properties: { id: { type: 'integer' } } },
+        params: { type: 'object', properties: { id: { type: 'string', maxLength: 40 } } },
         querystring: { type: 'object', properties: { size: { type: 'string', enum: ['full', 'thumb'] } } },
       },
     },
@@ -362,15 +359,12 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       if (!limiter.hit(address, ctx.game.readsPerAddress, ctx.nowMs)) return limited(reply, limiter, address);
 
       const { player, store } = await callerOf(request);
-      const entry = player && store.catch(request.params.id);
-      // The same answer for someone else's photo as for none, so ids reveal nothing
-      if (!entry || entry.playerId !== player.id) return reply.code(404).send({ error: 'not_found' });
-
-      const file = store.photoPath(entry.photoKey, request.query.size === 'thumb' ? 'thumb' : 'full');
-      if (!existsSync(file)) return reply.code(404).send({ error: 'not_found' });
+      // Photos are found under the caller's own key, so another player's are never reachable
+      const stream = player && (await store.photoStream(player.key, request.params.id, request.query.size));
+      if (!stream) return reply.code(404).send({ error: 'not_found' });
       reply.header('Cache-Control', 'private, max-age=86400');
       reply.type('image/jpeg');
-      return reply.send(createReadStream(file));
+      return reply.send(stream);
     }
   );
 
@@ -387,8 +381,7 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
       if (!ctx) return reply;
       const email = normalizeEmail(request.body.email);
       if (!email) return reply.code(400).send({ error: 'email', message: "That email address doesn't look right." });
-      ctx.store.setEmail(ctx.player.id, email, ctx.nowMs);
-      return { player: playerView(ctx.store.player(ctx.player.id)) };
+      return { player: playerView(await ctx.store.setEmail(ctx.player.key, email, ctx.nowMs)) };
     }
   );
 
@@ -407,8 +400,8 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     async (request, reply) => {
       const ctx = await gate(request, reply, 'update');
       if (!ctx) return reply;
-      ctx.store.setPhotoPermission(ctx.player.id, request.body.photoPermission, ctx.nowMs);
-      return { player: playerView(ctx.store.player(ctx.player.id)) };
+      const player = await ctx.store.setPhotoPermission(ctx.player.key, request.body.photoPermission, ctx.nowMs);
+      return { player: playerView(player) };
     }
   );
 }

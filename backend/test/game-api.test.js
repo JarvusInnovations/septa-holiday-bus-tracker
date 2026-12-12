@@ -42,6 +42,7 @@ function writeFleet(game) {
 
 let app;
 let store;
+let history;
 
 before(async () => {
   writeFleet(GAME);
@@ -51,21 +52,15 @@ before(async () => {
   app = Fastify();
   await app.register(gameRoutes, { now: () => NOW });
   await app.ready();
-  ({ store } = await openGame());
+  ({ store, history } = await openGame());
 
   // 9027 and 9000 parked side by side, 40 m and 90 m north of City Hall;
   // 3230 parked 120 m south (before its ridesFrom date it would be a stamp,
   // but on December 22 it's a road catch)
   const stay = (vehicleId, metresNorth) =>
-    store.insertStay({
-      vehicleId,
-      firstAt: T - 30 * MIN,
-      lastAt: NOW,
-      latitude: north(metresNorth),
-      longitude: HERE.longitude,
-      onTrip: false,
-      routeId: null,
-    });
+    history.merge(vehicleId, [
+      { firstAt: T - 30 * MIN, lastAt: NOW, latitude: north(metresNorth), longitude: HERE.longitude, onTrip: false, routeId: null },
+    ]);
   stay('9027', 40);
   stay('9000', 90);
   stay('3230', -120);
@@ -75,7 +70,7 @@ before(async () => {
 after(async () => {
   await app.close();
   const { closeGame } = await import('../lib/game-runtime.js');
-  closeGame();
+  await closeGame();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -120,12 +115,12 @@ test('the game is off without a game block, and off until it has a start date', 
   await new Promise((r) => setTimeout(r, 20));
   // Fleet edits are noticed by the file's modified time
   const off = await app.inject({ url: '/api/game' });
-  assert.deepEqual(off.json(), { status: 'off' });
+  assert.deepEqual(off.json(), { status: 'off', public: false });
   assert.equal((await start()).statusCode, 409);
 
   writeFleet({ ...GAME, startsAt: null });
   await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual((await app.inject({ url: '/api/game' })).json(), { status: 'off' });
+  assert.deepEqual((await app.inject({ url: '/api/game' })).json(), { status: 'off', public: false });
 
   writeFleet(GAME);
   await new Promise((r) => setTimeout(r, 20));
@@ -237,15 +232,9 @@ test('a photo of a bus before its ridesFrom date is a display stamp', async () =
   const { token } = (await start()).json();
   // December 13, 3252 parked 20 m from the rider, reporting
   const dec13 = Date.parse('2026-12-13T14:00:00-05:00');
-  store.insertStay({
-    vehicleId: '3252',
-    firstAt: dec13 - 60 * MIN,
-    lastAt: dec13 + 60 * MIN,
-    latitude: north(20),
-    longitude: HERE.longitude + 0.01,
-    onTrip: false,
-    routeId: null,
-  });
+  history.merge('3252', [
+    { firstAt: dec13 - 60 * MIN, lastAt: dec13 + 60 * MIN, latitude: north(20), longitude: HERE.longitude + 0.01, onTrip: false, routeId: null },
+  ]);
   const photo = await makePhoto(
     { latitude: HERE.latitude, longitude: HERE.longitude + 0.01, taken: '2026:12:13 14:00:00', offset: '-05:00' },
     { width: 640, height: 480 }
@@ -280,4 +269,21 @@ test('email and photo permission can be changed; bad requests are refused', asyn
   assert.equal(notPhoto.statusCode, 415);
   const noPhoto = await submit(token, {});
   assert.equal(noPhoto.statusCode, 400);
+});
+
+test('GET /api/game says whether the game is public; nothing else depends on it', async () => {
+  delete process.env.GAME_PUBLIC;
+  assert.equal((await app.inject({ url: '/api/game' })).json().public, false);
+  for (const value of ['1', 'true', 'TRUE']) {
+    process.env.GAME_PUBLIC = value;
+    assert.equal((await app.inject({ url: '/api/game' })).json().public, true, value);
+  }
+  for (const value of ['0', 'false', 'yes', '']) {
+    process.env.GAME_PUBLIC = value;
+    assert.equal((await app.inject({ url: '/api/game' })).json().public, false, value);
+  }
+  // Not public, and the API works the same: the switch only decides what the page shows
+  process.env.GAME_PUBLIC = 'false';
+  assert.equal((await start()).statusCode, 200);
+  delete process.env.GAME_PUBLIC;
 });
