@@ -5,11 +5,8 @@ metadata:
   labels:
     app: septa-holiday-bus-tracker
 spec:
-  # One pod only: the game's SQLite volume can be mounted by one pod at a time
+  # One pod: the game's position history is kept by one server
   replicas: 1
-  # Stop the old pod before starting the new one, so the volume is free to mount
-  strategy:
-    type: Recreate
   selector:
     matchLabels:
       app: septa-holiday-bus-tracker
@@ -24,11 +21,18 @@ spec:
           ports:
             - containerPort: 3000
           env:
-            - name: GAME_DATA_DIR
-              value: /data/game
+            # Festibus Spotter keeps its data in this private bucket
+            - name: GAME_BUCKET
+              value: jarvus-festibus-game
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: /var/secrets/gcs/key.json
+            # Set to "true" and restart to launch the game for everyone; until then only ?spotter=preview shows it
+            - name: GAME_PUBLIC
+              value: "false"
           volumeMounts:
-            - name: game-data
-              mountPath: /data/game
+            - name: game-gcs-key
+              mountPath: /var/secrets/gcs
+              readOnly: true
           resources:
             requests:
               memory: "512Mi"
@@ -51,6 +55,10 @@ spec:
               port: 3000
             periodSeconds: 5
       volumes:
-        - name: game-data
-          persistentVolumeClaim:
-            claimName: septa-holiday-bus-tracker-game
+        # A key for a service account that can read and write the bucket (created separately)
+        - name: game-gcs-key
+          secret:
+            secretName: festibus-game-gcs
+            items:
+              - key: key.json
+                path: key.json
