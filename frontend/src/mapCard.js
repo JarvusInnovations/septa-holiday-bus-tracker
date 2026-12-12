@@ -65,10 +65,14 @@ export class MapCard {
   }
 
   // Nudge the map so the card isn't hidden under the lights or the status
-  // banner along the top edge, or off the sides. Skipped mid-flight, where
-  // the camera is already heading somewhere.
-  _panIntoView(map) {
-    if (!this._open || map.isMoving()) return;
+  // banner along the top edge, or off the sides. Mid-flight, where the camera
+  // is already heading somewhere, it waits for the flight to land.
+  _panIntoView(map, afterFlight = false) {
+    if (!this._open) return;
+    if (map.isMoving()) {
+      if (!afterFlight) map.once('moveend', () => this._panIntoView(map, true));
+      return;
+    }
     const card = this._root.getBoundingClientRect();
     const area = map.getContainer().getBoundingClientRect();
     const banner = document.querySelector('.status-banner')?.getBoundingClientRect();
