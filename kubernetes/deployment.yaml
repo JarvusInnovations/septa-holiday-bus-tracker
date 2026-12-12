@@ -26,9 +26,9 @@ spec:
               value: jarvus-festibus-game
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: /var/secrets/gcs/key.json
-            # Set to "true" and restart to launch the game for everyone; until then only ?spotter=preview shows it
+            # Festibus Spotter is public (launched December 12, 2026). Set to "false" and restart to hide it again, leaving only ?spotter=preview
             - name: GAME_PUBLIC
-              value: "false"
+              value: "true"
           volumeMounts:
             - name: game-gcs-key
               mountPath: /var/secrets/gcs
