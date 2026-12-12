@@ -129,7 +129,7 @@ export default function Rules({ settings, onClose }) {
           <li>Your answer to the photo permission box.</li>
         </ul>
         <p>
-          Your phone's location is only read when you tap Start or Catch. The game does not follow you in the
+          Your phone's location is only read after you add a photo that has no location in it, to check that catch. The game does not follow you in the
           background. A photo that catches nothing is not kept.
         </p>
         <h3>Who sees your photos</h3>

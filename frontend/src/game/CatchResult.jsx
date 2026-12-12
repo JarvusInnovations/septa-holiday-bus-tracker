@@ -3,7 +3,7 @@ import EmailForm from './EmailForm';
 import TagPill from './TagPill';
 import PhotoPreview from './PhotoPreview';
 import ChoiceSheet from './ChoiceSheet';
-import { CAMERA_INPUT_ID } from './ids';
+import { CAMERA_INPUT_ID, LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
 import { formatDistance } from './device';
 import { vehicleTitle, vehicleDetails, roadFromText, shareCatch, canShare } from './text';
@@ -50,7 +50,53 @@ function TryAgain() {
  * What happened to a photo: checking, caught (a road catch or a display
  * stamp), a choice between several, or why nothing was caught.
  */
-export default function CatchResult({ outcome, file, vehicles, game, holdings = null, preview = false, onChoose, onGiveUp, onLater, onClose, onOpenCard, onSaveEmail }) {
+// Why a photo couldn't be checked by location, and how to put it right
+const LOCATION_PROBLEMS = {
+  denied: [
+    'Location is off for this site',
+    "Your photo has no location in it, and your browser isn't sharing your phone's location with this site. To fix it, allow location for this site in your browser's settings, then try again. Or add a photo from your library that has its location saved.",
+  ],
+  timeout: [
+    "We couldn't get your location",
+    "Your photo has no location in it, and your phone didn't give us a location in time. Try again, outdoors if you can. Or add a photo from your library that has its location saved.",
+  ],
+  unavailable: [
+    "We couldn't get your location",
+    "Your photo has no location in it, and your phone couldn't find where you are. Try again, outdoors if you can. Or add a photo from your library that has its location saved.",
+  ],
+  stopped: [
+    'This photo needs a location',
+    "Your photo has no location in it, so we need your phone's location to check this catch. Try again and allow location when your browser asks. Or add a photo from your library that has its location saved.",
+  ],
+};
+
+/** A photo that couldn't be checked for want of a location. The photo is kept: trying again doesn't need a new one. */
+function LocationProblem({ reason, file, preview, onRetry, onClose }) {
+  const [title, text] = LOCATION_PROBLEMS[reason] ?? LOCATION_PROBLEMS.unavailable;
+  return (
+    <Shell preview={preview} emoji="📍" title={title} onClose={onClose}>
+      <PhotoPreview file={file} />
+      <p>{text}</p>
+      <div className="welcome-actions">
+        {file && onRetry ? (
+          <button className="welcome-primary spotter-nudge" onClick={onRetry}>
+            Try my location again
+          </button>
+        ) : (
+          <TryAgain />
+        )}
+        <label htmlFor={LIBRARY_INPUT_ID} className="welcome-secondary spotter-action-label" role="button">
+          Add a photo from my library
+        </label>
+        <button className="welcome-secondary" onClick={onClose}>
+          Back to the map
+        </button>
+      </div>
+    </Shell>
+  );
+}
+
+export default function CatchResult({ outcome, file, vehicles, game, holdings = null, preview = false, onChoose, onGiveUp, onLater, onClose, onOpenCard, onSaveEmail, onRetryLocation, onStopLocating }) {
   const byId = (id) => vehicles.find((v) => v.id === id);
   const settings = game?.settings;
   const progress = game?.progress ?? { road: 0, display: 0, total: vehicles.length };
@@ -63,6 +109,28 @@ export default function CatchResult({ outcome, file, vehicles, game, holdings = 
         <p>Looking for the Festibuses that were near you when it was taken.</p>
       </Shell>
     );
+  }
+
+  if (outcome.state === 'locating') {
+    // Shown while the browser's own location prompt is up, and while the reading arrives
+    return (
+      <Shell preview={preview} emoji="📍" title="One more thing: your location" onClose={onStopLocating}>
+        <PhotoPreview file={file} />
+        <p>Your photo has no location in it, so we need your phone's location to check this catch.</p>
+        <p className="spotter-waiting" role="status">
+          <span className="spotter-spinner" aria-hidden="true" /> Waiting for your location… Allow it when your browser asks.
+        </p>
+        <div className="welcome-actions">
+          <button className="welcome-secondary" onClick={onStopLocating}>
+            Not now
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (outcome.state === 'location_failed') {
+    return <LocationProblem reason={outcome.reason} file={file} preview={preview} onRetry={onRetryLocation} onClose={close} />;
   }
 
   if (outcome.state === 'error') {
@@ -174,6 +242,10 @@ export default function CatchResult({ outcome, file, vehicles, game, holdings = 
           </div>
         </Shell>
       );
+
+    case 'no_location':
+      // The server found no location: the same help as a refused location, with the photo kept
+      return <LocationProblem reason="unavailable" file={file} preview={preview} onRetry={onRetryLocation} onClose={close} />;
 
     default: {
       const reasons = {

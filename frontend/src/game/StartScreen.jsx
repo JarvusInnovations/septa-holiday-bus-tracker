@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { currentPosition, phoneKind } from './device';
+import { phoneKind } from './device';
 import { GAME_NAME } from './text';
 import PreviewTag from './PreviewTag';
 
@@ -18,7 +18,7 @@ function photoStep(phone) {
 /**
  * @param {object} props
  * @param {boolean} [props.continuesToPhoto] - opened by tapping Catch: Start goes straight on into
- *   the photo step. onStart then opens the picker itself, inside this tap, and asks for location.
+ *   the photo step. onStart then opens the picker itself, inside this tap, and does nothing else.
  */
 export default function StartScreen({ onStart, onClose, onShowRules, preview = false, continuesToPhoto = false }) {
   // Ticked to begin with, like the photo permission; the server still refuses a start without it
@@ -38,13 +38,11 @@ export default function StartScreen({ onStart, onClose, onShowRules, preview = f
   function start(event) {
     event.preventDefault();
     setState({ busy: true, error: null });
-    // onStart comes first and is called synchronously: when Start goes on to the
-    // photo, it opens the file picker, which browsers allow only inside the tap
-    const starting = onStart({ ageConfirmed: true, photoPermission, email: email.trim() || null });
-    // Otherwise ask for location now, so it's settled before the rider is
-    // standing in front of a trolley. Playing works without it, by photo location.
-    const asking = continuesToPhoto ? null : currentPosition({ timeoutMs: 10000 });
-    Promise.all([starting, asking]).catch((error) => {
+    // onStart is called synchronously: when Start goes on to the photo, it
+    // opens the file picker, which browsers allow only inside the tap. Nothing
+    // else happens in this tap: location is asked only after a photo that has
+    // none (asking here made the location prompt collide with the camera).
+    onStart({ ageConfirmed: true, photoPermission, email: email.trim() || null }).catch((error) => {
       setState({ busy: false, error: error.message || "Couldn't start. Try again." });
     });
   }

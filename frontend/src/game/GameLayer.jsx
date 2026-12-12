@@ -4,7 +4,8 @@ import CatchResult from './CatchResult';
 import CatchCard from './CatchCard';
 import CatchPointer from './CatchPointer';
 import { pointerDismissed, dismissPointer } from './pointerMemory';
-import { currentPosition, phoneKind } from './device';
+import { phoneKind, readPhotoLocation, locationPermission, browserLocation } from './device';
+import { locationStep } from './locationPlan';
 import { CAMERA_INPUT_ID, LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
 import { TagLabel } from './tagContext';
@@ -32,8 +33,9 @@ export default function GameLayer({
   // The start screen was opened by tapping Catch, so Start goes on to the photo
   const [startFromCatch, setStartFromCatch] = useState(false);
   const [pointerHidden, setPointerHidden] = useState(pointerDismissed);
-  // The browser's location, asked for on the tap that opens the camera or picker
-  const positionRef = useRef(null);
+  // Each photo check gets a number, so a location answer that arrives after
+  // the rider moved on (cancelled, or picked another photo) is ignored
+  const checkRef = useRef(0);
   // A start still on its way when the photo comes back
   const startingRef = useRef(null);
   // A waiting choice is shown once on arrival; after that, Catch shows it
@@ -45,31 +47,81 @@ export default function GameLayer({
   }, [outcome]);
   const phone = phoneKind();
 
-  const askPosition = useCallback(() => {
-    positionRef.current = currentPosition();
-  }, []);
-
-  const onFile = useCallback(
-    async (event) => {
-      const picked = event.target.files?.[0];
-      // Let the same photo be picked again later
-      event.target.value = '';
-      if (!picked) return;
-      setFile(picked);
+  /**
+   * Check a photo. Its own location and time are used when it has them, and
+   * then the phone's location is never asked for. Only a photo without them
+   * needs the phone's location, asked now, after the photo: never in the tap
+   * that opened the camera, where the two prompts collided on a real phone.
+   * On a refusal or no answer the photo is kept, so the rider can try the
+   * location again without a new photo.
+   */
+  const checkPhoto = useCallback(
+    async (photo, { needLocation = false } = {}) => {
+      const check = ++checkRef.current;
+      const current = () => check === checkRef.current;
       setOutcome({ state: 'checking' });
       try {
         // Picked straight after Start: send it once the player exists
         if (startingRef.current) await startingRef.current;
-        const data = await game.submit(picked, positionRef.current ?? currentPosition());
-        setOutcome({ state: 'done', data });
+        let askPhone = needLocation;
+        // At most twice: the second time when the server found no location in
+        // a photo this page thought had one
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const ownLocation = askPhone ? false : await readPhotoLocation(photo);
+          let position = null;
+          const step = locationStep(ownLocation, ownLocation ? undefined : await locationPermission());
+          if (step !== 'none') {
+            // Already allowed: a silent reading. Otherwise say why while the browser asks.
+            if (step === 'explain' && current()) setOutcome({ state: 'locating' });
+            const reading = await browserLocation();
+            if (!current()) return;
+            if (reading.failure) {
+              setOutcome({ state: 'location_failed', reason: reading.failure });
+              return;
+            }
+            position = reading.position;
+            setOutcome({ state: 'checking' });
+          }
+          const data = await game.submit(photo, position);
+          if (!current()) return;
+          if (data.result === 'no_location' && !position && attempt === 0) {
+            askPhone = true;
+            continue;
+          }
+          setOutcome({ state: 'done', data });
+          return;
+        }
       } catch (error) {
-        setOutcome({ state: 'error', message: error.message || 'Something went wrong. Try again.' });
+        if (current()) setOutcome({ state: 'error', message: error.message || 'Something went wrong. Try again.' });
       } finally {
         startingRef.current = null;
       }
     },
     [game]
   );
+
+  const onFile = useCallback(
+    (event) => {
+      const picked = event.target.files?.[0];
+      // Let the same photo be picked again later
+      event.target.value = '';
+      if (!picked) return;
+      setFile(picked);
+      checkPhoto(picked);
+    },
+    [checkPhoto]
+  );
+
+  // Try the location again for the same photo, after a refusal or no answer
+  const retryLocation = useCallback(() => {
+    if (file) checkPhoto(file, { needLocation: true });
+  }, [file, checkPhoto]);
+
+  // Stop waiting for a location answer; the photo is kept for a retry
+  const stopLocating = useCallback(() => {
+    checkRef.current += 1;
+    setOutcome({ state: 'location_failed', reason: 'stopped' });
+  }, []);
 
   const closeStart = useCallback(() => {
     setStartFromCatch(false);
@@ -85,8 +137,8 @@ export default function GameLayer({
    * Start, from the start screen. When it was opened by tapping Catch, go
    * straight on into the photo step: open the camera or picker first, while
    * this is still the rider's tap (browsers open a file picker only from a
-   * tap), which also asks for location through the input's click handler;
-   * then create the player while the rider takes the photo.
+   * tap), and nothing else in that tap; then create the player while the
+   * rider takes the photo.
    */
   const startPlaying = useCallback(
     (fields) => {
@@ -188,6 +240,8 @@ export default function GameLayer({
 
   const closeOutcome = useCallback(() => {
     if (outcome?.state === 'checking') return;
+    // Closed while waiting for location: stop waiting
+    if (outcome?.state === 'locating') checkRef.current += 1;
     setOutcome(null);
     setFile(null);
     if (outcome?.state === 'done' && outcome.data?.result === 'caught') nextWaiting();
@@ -213,7 +267,6 @@ export default function GameLayer({
         type="file"
         accept="image/*"
         {...(phone === 'android' ? { capture: 'environment' } : {})}
-        onClick={askPosition}
         onChange={onFile}
         tabIndex={-1}
         aria-hidden="true"
@@ -223,7 +276,6 @@ export default function GameLayer({
         className="spotter-file-input"
         type="file"
         accept="image/*"
-        onClick={askPosition}
         onChange={onFile}
         tabIndex={-1}
         aria-hidden="true"
@@ -318,6 +370,8 @@ export default function GameLayer({
           preview={game.preview}
           onChoose={choose}
           onGiveUp={giveUp}
+          onRetryLocation={retryLocation}
+          onStopLocating={stopLocating}
           onLater={() => {
             // Left waiting: the reminder above Catch leads back to it
             setOutcome(null);
