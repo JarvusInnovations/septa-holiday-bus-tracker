@@ -58,11 +58,13 @@ The gap between the second and third rows lets a photo taken on the last night s
 A rider's first tap on **Catch** opens a short start screen, once:
 
 1. **How it works**, in three lines, with the photo step worded for their phone (see [Photos and location](#photos-and-location)).
-2. **Age.** A tick box: "I am 18 or older." Without it the game does not start. A younger rider can hunt with a parent, on the parent's phone, as the parent's entry.
+2. **Age.** A tick box: "I am 18 or older." It starts ticked, like the photo permission box, and the rider can untick it. Without it the game does not start, and the server refuses a start that doesn't confirm it. A younger rider can hunt with a parent, on the parent's phone, as the parent's entry.
 3. **Photo permission:** a tick box, on by default, that the rider can untick: "SEPTA may use my photos, with nothing that identifies me." It can be changed later from the collection. It starts ticked because these are photos of buses, and most riders will be glad to share them.
 4. **Your email** (optional): the address is what makes the rider eligible for a prize, and it is how a winner is reached. It can be added later. The screen says that an email is needed to win, and that for now the collection is kept in this browser. See [Players and saving progress](#players-and-saving-progress).
 5. **Rules.** A link to the page with the rules and the privacy notice.
-6. **Start.** The button that asks the browser for location access. Browsers only show that prompt after a tap, and asking here means it is settled before the rider is standing in front of a trolley.
+6. **Start.** When the start screen was opened by tapping Catch, Start goes straight on into the photo step (the camera, or the picker, exactly as Catch does for a rider who has started), in the same tap: the rider never has to tap Catch a second time. Browsers only open a file picker from a tap, so Start opens it first, and then asks for the browser's location and creates the player while the rider takes the photo; the photo is sent once the player exists. Opened any other way (from the vehicle list), Start creates the player, asks for location, and returns to the map.
+
+Before a rider has started, an animated pointer anchored to the Catch button says to tap it to start playing. It follows the button's real position, sits below the vehicle cards and clear of the map controls, holds still for riders who ask for reduced motion, and goes away for good once the rider has started, or for the visit if they close it.
 
 The age line exists because every player sends photos with a location, not only the ones who leave contact details. One gate for everyone is simpler than separate rules.
 
@@ -72,7 +74,7 @@ The age line exists because every player sends photos with a location, not only 
 2. The app sends the photo and the browser's location to the server.
 3. The server works out where and when the photo was taken (see below) and finds the Festibuses that were close enough at that time (see [Checking a catch](#checking-a-catch)).
 4. **One vehicle matches:** that is the catch. It is added to the rider's collection.
-5. **More than one matches:** the app asks "Which one did you catch?" and lists only those. One tap settles it.
+5. **More than one matches:** the catch is **not done yet**, and the app says so in its headline. It shows the rider's own photo large, and lists only the matching vehicles as big rows with each vehicle's name, theme tag, color and district. There is no celebration until a choice is made; then the usual catch or stamp result follows. Closing without choosing asks once whether to give up the photo, which deletes it. A choice left waiting (the rider closed the page, or walked away) is shown again first when the rider comes back or taps Catch, before any new photo. At LOVE Park the buses stand 11 to 16 meters apart, so nearly every photo there needs this choice.
 6. **None matches:** nothing is caught, and the app says how far away the nearest one was.
 
 The rider does not pick the vehicle in the usual case. An earlier draft made them choose from a list before the photo; that was a step in the way of the camera, and the server already has what it needs to decide. The pick survives only as a tiebreak, because location alone can't tell which vehicle is in the photo when two are side by side. Each photo catches one vehicle, so a single photo never catches everything parked at a depot or a display.
@@ -197,11 +199,12 @@ The tracker team runs the game, so SEPTA's lawyers do not review the rules. The 
 
 ## What riders see
 
-- **Catch button** on the map, shown while the game is running.
+- **Catch button** on the map, shown while the game is running, with the first-run pointer until the rider starts.
+- **Map marks.** For a rider who has started, each vehicle's marker carries a small badge for what they hold: a gold star for a display stamp, a green check for a road catch, both stacked when they hold both. The badge sits off the icon's other side from the theme tag, so markers are no wider on the tag's side. The vehicle's map card adds a line for each (the stamp's label or "Caught", and when), the rider's thumbnail, and for a stamp the hint to catch it on the road from its `ridesFrom` date. The marks change as soon as a catch is made.
 - **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark, a "Met at LOVE Park" mark for a display stamp, and a small thumbnail of their photo. Uncaught rows look as they do today. This needs no new screen.
 - **Cards.** Tapping a caught vehicle's thumbnail opens a simple card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Frames, a number out of ten, a little shine on a new catch, badges and silhouettes for uncaught vehicles come later; the art, names and wording stay our own.
 - **Progress:** "4 of 10" for road catches, and display stamps as their own smaller count. A rider with no email on file also sees a line saying an address is needed to win, with the field to add one.
-- **Catch result:** a celebration that names the vehicle when it works. For a display stamp it says plainly that it is a stamp, that it does not count toward the prize, and that the bus can be caught on the road from its `ridesFrom` date. A short "Which one did you catch?" when two were close. When nothing matches, a plain reason ("You're about 400 m from the nearest Festibus").
+- **Catch result:** a celebration that names the vehicle when it works. For a display stamp it says plainly that it is a stamp, that it does not count toward the prize, and that the bus can be caught on the road from its `ridesFrom` date. When two were close, a choice that says plainly the catch isn't done until the rider picks one. When nothing matches, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet, where the phone has one.
 - **Rules:** one page with the rules and the privacy notice, linked from the start screen and from the collection.
 
@@ -244,7 +247,8 @@ The server finds its storage from the environment: `GAME_BUCKET` names the bucke
 | `POST /api/game/start` | Record the age confirmation, the photo permission and an optional email, and create the player |
 | `POST /api/game/catches` | Submit a photo with the browser location and accuracy if any. Answers with the catch, with a short list to choose from when more than one vehicle matched, or with the distance to the nearest |
 | `POST /api/game/catches/:id/choose` | Settle a catch that matched more than one vehicle |
-| `GET /api/game/photos/:id` | The caller's own photo, or its thumbnail |
+| `DELETE /api/game/catches/:id` | Give up a catch that is waiting on a choice: deletes the pending objects and its photo |
+| `GET /api/game/photos/:id` | The caller's own photo, or its thumbnail, for a catch or a catch waiting on a choice |
 | `POST /api/game/save` | Attach an email address. Version 1 stores it and sends nothing |
 | `POST /api/game/permission` | Change the photo permission |
 
