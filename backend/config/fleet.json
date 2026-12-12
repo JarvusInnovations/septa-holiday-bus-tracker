@@ -8,7 +8,7 @@
     "endsAt": "2026-12-13T15:00:00-05:00"
   },
   "game": {
-    "startsAt": null,
+    "startsAt": "2026-12-12T00:00:00-05:00",
     "endsAt": "2026-12-31T23:59:59-05:00",
     "uploadsEndAt": "2027-01-03T23:59:59-05:00",
     "catchRadiusMeters": 150,
