@@ -1106,3 +1106,35 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Waiting for the phone's location */
+.spotter-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px !important;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.95rem !important;
+}
+
+.spotter-spinner {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spotter-spin 0.9s linear infinite;
+}
+
+@keyframes spotter-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotter-spinner {
+    animation-duration: 2.4s;
+  }
+}

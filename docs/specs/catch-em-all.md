@@ -63,7 +63,7 @@ A rider's first tap on **Catch** opens a short start screen, once:
 3. **Photo permission:** a tick box, on by default, that the rider can untick: "SEPTA may use my photos, with nothing that identifies me." It can be changed later from the collection. It starts ticked because these are photos of buses, and most riders will be glad to share them.
 4. **Your email** (optional): the address is what makes the rider eligible for a prize, and it is how a winner is reached. It can be added later. The screen says that an email is needed to win, and that for now the collection is kept in this browser. See [Players and saving progress](#players-and-saving-progress).
 5. **Rules.** A link to the page with the rules and the privacy notice.
-6. **Start.** When the start screen was opened by tapping Catch, Start goes straight on into the photo step (the camera, or the picker, exactly as Catch does for a rider who has started), in the same tap: the rider never has to tap Catch a second time. Browsers only open a file picker from a tap, so Start opens it first, and then asks for the browser's location and creates the player while the rider takes the photo; the photo is sent once the player exists. Opened any other way (from the vehicle list), Start creates the player, asks for location, and returns to the map.
+6. **Start.** When the start screen was opened by tapping Catch, Start goes straight on into the photo step (the camera, or the picker, exactly as Catch does for a rider who has started), in the same tap: the rider never has to tap Catch a second time. Browsers only open a file picker from a tap, so Start opens it and does nothing else in that tap; it creates the player while the rider takes the photo, and the photo is sent once the player exists. Opened any other way (from the vehicle list), Start creates the player and returns to the map. Start does not ask for location: see [Asking for location](#asking-for-location).
 
 Before a rider has started, an animated pointer anchored to the Catch button says to tap it to start playing. It follows the button's real position, sits below the vehicle cards and clear of the map controls, holds still for riders who ask for reduced motion, and goes away for good once the rider has started, or for the visit if they close it.
 
@@ -72,7 +72,7 @@ The age line exists because every player sends photos with a location, not only 
 ## How a catch works
 
 1. The rider taps **Catch** on the map and adds a photo: taken now, or picked from their photo library. Nothing stands between the tap and the camera.
-2. The app sends the photo and the browser's location to the server.
+2. The app reads the photo's own location and time. Only when the photo has none does it ask for the phone's location (see [Asking for location](#asking-for-location)). It sends the photo, with the phone's location if it asked, to the server.
 3. The server works out where and when the photo was taken (see below) and finds the Festibuses that were close enough at that time (see [Checking a catch](#checking-a-catch)).
 4. **One vehicle matches:** that is the catch. It is added to the rider's collection.
 5. **More than one matches:** the catch is **not done yet**, and the app says so in its headline. It shows the rider's own photo large, and lists only the matching vehicles as big rows with each vehicle's name, theme tag, color and district. There is no celebration until a choice is made; then the usual catch or stamp result follows. Closing without choosing asks once whether to give up the photo, which deletes it, or to pick later, which leaves it waiting. A choice left waiting (the rider closed the page, or walked away) leads: opening the game shows it first, and Catch shows it instead of starting a new photo. While one waits, a reminder with the photo's thumbnail sits above Catch, as the move to make, and says how many are waiting when there are several; they are stepped through one at a time, oldest first, each on the same choice screen a fresh photo gets. At LOVE Park the buses stand 11 to 16 meters apart, so nearly every photo there needs this choice.
@@ -99,6 +99,18 @@ So the flow differs a little by phone:
 Library photos also let a rider catch now and upload later: at a stop with no signal, or at home that evening. The server checks such a photo against where the vehicle was at the photo's own time, which is why the position history below is kept for the season and not for minutes.
 
 A photo with no location of its own and no browser location can't be checked, and the app says so plainly.
+
+### Asking for location
+
+**The camera comes first, and the phone's location is asked for only when it is needed, after the photo.** A tap on Catch, or on Start from the start screen, opens the camera or picker and does nothing else. An earlier version also asked for location in that tap, so it would be settled before the rider stood in front of a trolley; on a real phone the two prompts collided, the location prompt opening on top of the camera. The picker can't wait for the location answer instead, because browsers open a file picker only during a tap, and by the time a permission prompt is answered the tap is spent.
+
+So, when the photo comes back:
+
+1. The app reads the photo's own location and time. When it has both, the phone's location is never asked for that catch.
+2. When it hasn't, the app asks the browser for a fresh, accurate reading (high accuracy, a 20-second limit once allowed, nothing older than 5 seconds). It says why, in plain words, while the prompt is up and the reading arrives: the photo has no location in it, so the phone's location is needed to check this catch. If location is already allowed, the reading is taken silently with no extra screen.
+3. If location is refused, or no reading comes, the photo is kept and the app explains how to fix it: allow location for this site in the browser, or add a photo from the library that has its location. Trying the location again doesn't need a new photo.
+
+A catch checked by the browser's location counts as happening when it is uploaded, so the seconds the prompt takes never make it late. The vehicle's track is checked from 3 minutes before the upload to 1 minute after, which covers a photo taken a moment before.
 
 Not yet tested: plain Safari on iPhone, and the current Android photo picker. Both need a run before launch.
 
@@ -312,7 +324,7 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 
 - Playing collects a random token, a location and time for each catch, and the rider's photos. Nothing identifies a rider unless they choose to give an email address.
 - Players confirm they are 18 or older before the game starts.
-- The browser's location is only read when the rider taps Start or Catch. The game doesn't track riders in the background.
+- The browser's location is only read after a photo that has no location of its own, to check that one catch. The game doesn't track riders in the background.
 - Photos are not shown to other riders, and their embedded location data is removed from the stored copy. The tracker team has access to them and uses it to check winners.
 - SEPTA may use a rider's photos only with that rider's permission, given by a tick box that is on by default and can be unticked at the start or later. Photos handed to SEPTA carry nothing that identifies the rider. Withdrawing stops future hand-overs; it cannot recall a photo SEPTA has already used, and the box's wording must say so.
 - Email addresses are used only to reach winners, and later to restore a collection. The start screen says so.
