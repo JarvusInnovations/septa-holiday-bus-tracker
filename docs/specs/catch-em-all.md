@@ -220,7 +220,7 @@ The object names are the schema. Bodies are JSON unless noted.
 | `players/{playerKey}.json` | One player: created time, the 18-or-older confirmation, photo permission and when it last changed, optional email and when it was saved. `playerKey` is the SHA-256 hex of the player's secret token, so a request's token finds its player with one read, and the token itself is never stored. |
 | `catches/{playerKey}/{vehicleId}-{kind}.json` | One catch. `kind` is `road` or `display`. Holds the time, the location and where it came from (photo or browser), accuracy, distance to the vehicle, the vehicle's route, and the photo object names. Written create-only (`ifGenerationMatch: 0`), which is what enforces one catch per player, vehicle and kind, with no read-then-write race. A player's collection is a list of `catches/{playerKey}/`. |
 | `photos/{playerKey}/{vehicleId}-{kind}.jpg` and `-thumb.jpg` | The catch's photo, resized to about 1600 pixels on the long side, and a small thumbnail for the vehicle list, both with all metadata stripped. A photo is stored only for an accepted catch. The catch object is written first, so of two racing requests only the winner's photo is written. |
-| `pending/{playerKey}/{id}.json`, with `{id}.jpg` and `{id}-thumb.jpg` | A catch waiting on the rider's choice between several vehicles, with its photo. Choosing writes the catch (create-only, as above), copies the photo under `photos/`, and deletes the pending objects; if the rider already holds the chosen vehicle, the pending objects are deleted too. A choice never made stays until the bucket's 60-day rule removes it. |
+| `pending/{playerKey}/{id}.json`, with `{id}.jpg` and `{id}-thumb.jpg` | A catch waiting on the rider's choice between several vehicles, with its photo. Choosing writes the catch (create-only, as above), copies the photo under `photos/`, and deletes the pending objects; if the rider already holds the chosen vehicle, the pending objects are deleted too. A choice never made stays until the season-end purge. |
 | `positions/{vehicleId}/{YYYY-MM-DD}T{HH}.jsonl` | Position history: one object per vehicle per UTC hour, one stay per line (first and last time the vehicle reported from a spot, latitude, longitude, whether it was on a trip, route), filed under the hour the stay began. |
 | `standings/order.json` | The fixed order, written once, create-only, by the standings command. |
 
@@ -296,7 +296,7 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 
 ### Deployment changes
 
-- A private Google Cloud Storage bucket, with a rule that deletes each object 60 days after it was last written.
+- A private Google Cloud Storage bucket (`jarvus-festibus-game`, in us-east4). It has no rule that deletes objects.
 - A key for a service account that can read and write the bucket, as a secret mounted into the pod; `GAME_BUCKET` and `GOOGLE_APPLICATION_CREDENTIALS` in the pod's environment.
 - `GAME_PUBLIC` in the pod's environment, off at first. Setting it and restarting launches the game for everyone.
 - The pod stays at one replica: the position history is kept by one server, which rewrites whole hour objects.
@@ -309,7 +309,7 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 - Photos are not shown to other riders, and their embedded location data is removed from the stored copy. The tracker team has access to them and uses it to check winners.
 - SEPTA may use a rider's photos only with that rider's permission, given by a tick box that is on by default and can be unticked at the start or later. Photos handed to SEPTA carry nothing that identifies the rider. Withdrawing stops future hand-overs; it cannot recall a photo SEPTA has already used, and the box's wording must say so.
 - Email addresses are used only to reach winners, and later to restore a collection. The start screen says so.
-- Game data, photos included, is deleted automatically 60 days after it is saved, by a rule on the bucket, so everything is gone by early March 2027. Email addresses are deleted with it.
+- The tracker team deletes all game data, photos and email addresses included, by March 2, 2027 (60 days after the season ends). This purge is a manual step at the end of the season (emptying the bucket), unless a bucket rule is added later to do it.
 - The rules and the privacy notice are one short page in the app, written by the tracker team.
 
 ## Phases
