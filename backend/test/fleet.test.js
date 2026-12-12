@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFleet, activeNotice, VEHICLE_COLORS } from '../lib/fleet.js';
+import { parseFleet, activeNotice, activeDisplay, snapToDisplay, VEHICLE_COLORS } from '../lib/fleet.js';
 
 test('an empty fleet is valid (coming soon mode)', () => {
   assert.deepEqual(parseFleet({ vehicles: [], notice: null }), { vehicles: [], notice: null, video: null, game: null });
@@ -15,7 +15,7 @@ test('vehicles get a type, color and null theme by default', () => {
     ],
   });
   assert.deepEqual(vehicles[0], {
-    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], tag: null, ridesFrom: null, promo: null,
+    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], tag: null, ridesFrom: null, promo: null, display: null,
   });
   assert.equal(vehicles[1].type, 'trolley');
   assert.equal(vehicles[1].name, 'Home Alone');
@@ -86,4 +86,49 @@ test('a vehicle can carry a promo with an https link', () => {
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, text: '' } }] }), /promo without text/);
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, linkText: undefined } }] }), /promo without text/);
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, text: 'x'.repeat(161) } }] }), /promo without text/);
+});
+
+test('a vehicle can have a display position, active on its dates', () => {
+  const { vehicles } = parseFleet({
+    vehicles: [
+      { id: '3230', display: { lat: 39.9542, lon: -75.1656, from: '2026-12-12', until: '2026-12-13' } },
+      { id: '3252', display: { lat: 39.95, lon: -75.16 } },
+      { id: '3273' },
+    ],
+  });
+  assert.deepEqual(vehicles[0].display, {
+    latitude: 39.9542, longitude: -75.1656, from: '2026-12-12', until: '2026-12-13', radiusMeters: 300,
+  });
+  const at = (iso) => activeDisplay(vehicles[0], Date.parse(iso));
+  assert.equal(at('2026-12-11T23:59:00-05:00'), null);
+  assert.equal(at('2026-12-12T00:00:00-05:00'), vehicles[0].display);
+  // The end date counts in Philadelphia time, all day
+  assert.equal(at('2026-12-13T23:59:00-05:00'), vehicles[0].display);
+  assert.equal(at('2026-12-14T00:00:00-05:00'), null);
+  // With no dates it is always active; with no display block, never
+  assert.equal(activeDisplay(vehicles[1], Date.parse('2027-06-01T12:00:00Z')), vehicles[1].display);
+  assert.equal(activeDisplay(vehicles[2], Date.now()), null);
+
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', display: { lat: 39.95 } }] }), /lat and lon/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', display: { lat: 1, lon: 1, radius: 0 } }] }), /radius/);
+  assert.equal(parseFleet({ vehicles: [{ id: '1', display: { lat: 1, lon: 1, radius: 50 } }] }).vehicles[0].display.radiusMeters, 50);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', display: { lat: '39.9', lon: -75.1 } }] }), /lat and lon/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', display: { lat: 1, lon: 1, from: 'Dec 12' } }] }), /not a date/);
+  assert.throws(
+    () => parseFleet({ vehicles: [{ id: '1', display: { lat: 1, lon: 1, from: '2026-12-13', until: '2026-12-12' } }] }),
+    /ends before/
+  );
+});
+
+test('a vehicle snaps to its display position only in its window, and only when silent or close by', () => {
+  const [bus] = parseFleet({
+    vehicles: [{ id: '3230', display: { lat: 39.9542, lon: -75.1656, from: '2026-12-12', until: '2026-12-13' } }],
+  }).vehicles;
+  const inWindow = Date.parse('2026-12-12T14:00:00-05:00');
+  const near = { latitude: 39.9542 + 250 / 111195, longitude: -75.1656 };
+  const far = { latitude: 39.9542 + 350 / 111195, longitude: -75.1656 };
+  assert.equal(snapToDisplay(bus, inWindow, near), bus.display);
+  assert.equal(snapToDisplay(bus, inWindow, far), null);
+  assert.equal(snapToDisplay(bus, inWindow, null), bus.display);
+  assert.equal(snapToDisplay(bus, Date.parse('2026-12-14T14:00:00-05:00'), { latitude: 39.9542, longitude: -75.1656 }), null);
 });

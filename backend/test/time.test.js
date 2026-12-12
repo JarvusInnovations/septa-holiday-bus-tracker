@@ -7,6 +7,7 @@ import {
   addDays,
   formatClock,
   formatServiceSeconds,
+  zonedTimeToMs,
 } from '../lib/time.js';
 
 test('service day starts at local midnight on an ordinary day', () => {
@@ -49,4 +50,9 @@ test('times format as 12-hour clock', () => {
   // GTFS times past 24:00:00 wrap to the next morning
   assert.equal(formatServiceSeconds(25 * 3600 + 10 * 60), '1:10 AM');
   assert.equal(formatClock(Date.parse('2026-12-10T23:42:00Z')), '6:42 PM');
+});
+
+test('a wall-clock time in Philadelphia becomes the right instant', () => {
+  assert.equal(zonedTimeToMs(2026, 12, 22, 18, 0, 5), Date.parse('2026-12-22T18:00:05-05:00'));
+  assert.equal(zonedTimeToMs(2026, 7, 4, 21, 30, 0), Date.parse('2026-07-04T21:30:00-04:00'));
 });

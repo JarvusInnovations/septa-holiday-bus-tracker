@@ -2,7 +2,7 @@ import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 import { buildRoutesGeoJSON } from './route-predictor.js';
 import { fetchTripUpdates } from './trip-updates.js';
 import { getTrip, getRouteName } from './gtfs-loader.js';
-import { getFleet, activeNotice, guessVehicleType, VEHICLE_COLORS } from './fleet.js';
+import { getFleet, activeNotice, snapToDisplay, guessVehicleType, VEHICLE_COLORS } from './fleet.js';
 import { formatClock, localDateString } from './time.js';
 
 const SEPTA_VEHICLE_POSITIONS_URL =
@@ -175,6 +175,15 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
         memory.delete(entry.id);
         record = { status: 'not_reporting' };
       }
+    }
+
+    // A vehicle on display is shown where it stands, as parked, when it is
+    // silent or reporting from close by. One reporting from farther away is
+    // shown where it really is.
+    const current = live && (record.status === 'in_service' || record.status === 'parked') ? live : null;
+    const display = snapToDisplay(entry, nowMs, current);
+    if (display) {
+      record = { status: 'parked', latitude: display.latitude, longitude: display.longitude, seenAtMs: nowMs };
     }
 
     records.push({ ...record, busId: entry.id, color: entry.color, entry });
