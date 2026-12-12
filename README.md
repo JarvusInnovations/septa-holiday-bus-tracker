@@ -161,18 +161,24 @@ Everything the game keeps (players, catches, photos, choices waiting on the ride
 
 Position history is held in memory and written to the bucket about once a minute and on shutdown, so a crash can lose up to a minute of it. It is read back on startup, so last-seen positions are no longer forgotten on restart while the game is configured.
 
-The bucket deletes each object 60 days after it is last written, so all game data, photos and email addresses included, is gone by early March 2027.
+The tracker team deletes all game data, photos and email addresses included, by March 2, 2027 (60 days after the season ends). Nothing deletes it on its own: this purge is a manual step (see the season-end checklist below), unless a bucket rule is added later to do it.
 
 The API is under `/api/game` (see the spec). The rules and privacy page is at `/#rules`.
 
 ### Launch checklist
 
-1. The bucket exists, with its 60-day deletion rule, and a service account key that can read and write it is in the cluster as the secret `festibus-game-gcs` (key `key.json`).
+1. The bucket exists (`jarvus-festibus-game`, us-east4), and a service account key that can read and write it is in the cluster as the sealed secret `festibus-game-gcs` (key `key.json`).
 2. `GAME_BUCKET` is set in `kubernetes/deployment.yaml` (it is, to `jarvus-festibus-game`), and the deployment is applied, so the pod has the bucket, the key and `GAME_PUBLIC: "false"`. **Apply this before releasing:** an image with the game block will not start without `GAME_BUCKET` or `GAME_DATA_DIR`.
 3. `startsAt` is set in `fleet.json` (it is: December 12, 2026).
 4. Release, and deploy the release.
 5. Test against production with `?spotter=preview`.
 6. Set `GAME_PUBLIC` to `"true"` in the deployment and restart: the game is live for everyone.
+
+### Season-end checklist
+
+1. After entries close (January 3, 11:59 pm), run the standings command below, review the winners' photos and email the winners by hand.
+2. Send SEPTA the winners' names and email addresses once they have replied.
+3. **By March 2, 2027, delete all game data from the bucket**, photos and email addresses included: every object in `jarvus-festibus-game`. This is a manual step; nothing deletes it otherwise.
 
 ### Standings
 
