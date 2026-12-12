@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import TagPill from './TagPill';
+import PreviewTag from './PreviewTag';
 import { formatWhen } from './device';
 import { vehicleTitle, vehicleDetails, roadFromText, shareCatch, canShare } from './text';
 
@@ -11,7 +12,7 @@ function whereText(entry) {
  * A simple card for a vehicle the rider has caught or stamped: their photo,
  * the vehicle's theme and district, and when and where.
  */
-export default function CatchCard({ vehicle, held, stampLabel, progress, loadPhoto, onClose, onShowOnMap }) {
+export default function CatchCard({ vehicle, held, stampLabel, progress, preview = false, loadPhoto, onClose, onShowOnMap }) {
   const shown = held.road ?? held.display;
   const [photo, setPhoto] = useState({ blob: null, url: null });
 
@@ -54,6 +55,7 @@ export default function CatchCard({ vehicle, held, stampLabel, progress, loadPho
           {photo.url ? <img src={photo.url} alt={`Your photo of ${vehicleTitle(vehicle)}`} /> : <div className="spotter-photo-loading" />}
         </div>
         <div className="spotter-catch-card-body">
+          {preview && <PreviewTag />}
           <h2 id="spotter-card-title">{vehicleTitle(vehicle)}</h2>
           {vehicle?.tag && <TagPill tag={vehicle.tag} />}
           <p className="spotter-card-details">{vehicleDetails(vehicle)}</p>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import EmailForm from './EmailForm';
 import TagPill from './TagPill';
+import PreviewTag from './PreviewTag';
 import { formatDistance } from './device';
 import { vehicleTitle, vehicleDetails, roadFromText, shareCatch, canShare } from './text';
 
-function Shell({ emoji, title, children, onClose }) {
+function Shell({ emoji, title, children, onClose, preview }) {
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -24,6 +25,7 @@ function Shell({ emoji, title, children, onClose }) {
         <button type="button" className="spotter-close" onClick={onClose} aria-label="Close">
           &times;
         </button>
+        {preview && <PreviewTag />}
         {emoji && <div className="coming-soon-emoji" aria-hidden="true">{emoji}</div>}
         <h1 id="spotter-result-title">{title}</h1>
         {children}
@@ -49,7 +51,7 @@ function Preview({ file }) {
  * What happened to a photo: checking, caught (a road catch or a display
  * stamp), a choice between several, or why nothing was caught.
  */
-export default function CatchResult({ outcome, file, vehicles, game, onChoose, onClose, onOpenCard, onSaveEmail }) {
+export default function CatchResult({ outcome, file, vehicles, game, preview = false, onChoose, onClose, onOpenCard, onSaveEmail }) {
   const [choosing, setChoosing] = useState(false);
   const byId = (id) => vehicles.find((v) => v.id === id);
   const settings = game?.settings;
@@ -58,7 +60,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
 
   if (outcome.state === 'checking') {
     return (
-      <Shell emoji="🔎" title="Checking your photo…" onClose={close}>
+      <Shell preview={preview} emoji="🔎" title="Checking your photo…" onClose={close}>
         <Preview file={file} />
         <p>Looking for the Festibuses that were near you when it was taken.</p>
       </Shell>
@@ -67,7 +69,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
 
   if (outcome.state === 'error') {
     return (
-      <Shell emoji="⚠️" title="That didn't go through" onClose={close}>
+      <Shell preview={preview} emoji="⚠️" title="That didn't go through" onClose={close}>
         <p>{outcome.message}</p>
         <div className="welcome-actions">
           <button className="welcome-primary" onClick={close}>OK</button>
@@ -84,7 +86,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
       const stamp = entry.kind === 'display';
       const firstCatch = !game?.player?.email && progress.road + progress.display === 1;
       return (
-        <Shell emoji={stamp ? '⭐' : '🎉'} title={stamp ? `${settings?.displayStampLabel ?? 'Stamp'}!` : 'You caught it!'} onClose={close}>
+        <Shell preview={preview} emoji={stamp ? '⭐' : '🎉'} title={stamp ? `${settings?.displayStampLabel ?? 'Stamp'}!` : 'You caught it!'} onClose={close}>
           <Preview file={file} />
           <p className="spotter-vehicle-name">
             {vehicleTitle(vehicle)} {vehicle?.tag && <TagPill tag={vehicle.tag} />}
@@ -123,7 +125,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
 
     case 'choose':
       return (
-        <Shell emoji="🚌🚋" title="Which one did you catch?" onClose={close}>
+        <Shell preview={preview} emoji="🚌🚋" title="Which one did you catch?" onClose={close}>
           <Preview file={file} />
           <p>More than one Festibus was close by. Tap the one in your photo.</p>
           <div className="spotter-choices">
@@ -159,7 +161,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
 
     case 'none':
       return (
-        <Shell emoji="🔭" title="No Festibus close enough" onClose={close}>
+        <Shell preview={preview} emoji="🔭" title="No Festibus close enough" onClose={close}>
           {result.nearest ? (
             <p>
               You're about {formatDistance(result.nearest.distanceM)} from the nearest Festibus (
@@ -176,7 +178,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
 
     case 'already_caught':
       return (
-        <Shell emoji="✅" title="Already in your collection" onClose={close}>
+        <Shell preview={preview} emoji="✅" title="Already in your collection" onClose={close}>
           <p>
             You already have {result.kind === 'display' ? 'the display stamp for' : ''} {vehicleTitle(byId(result.vehicleId))}.
             {result.kind === 'display'
@@ -212,7 +214,7 @@ export default function CatchResult({ outcome, file, vehicles, game, onChoose, o
       };
       const [emoji, title, text] = reasons[result.result] ?? ['⚠️', 'That photo could not be checked', 'Try again.'];
       return (
-        <Shell emoji={emoji} title={title} onClose={close}>
+        <Shell preview={preview} emoji={emoji} title={title} onClose={close}>
           <p>{text}</p>
           <div className="welcome-actions">
             <button className="welcome-primary" onClick={close}>OK</button>

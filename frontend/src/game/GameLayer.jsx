@@ -3,6 +3,7 @@ import StartScreen from './StartScreen';
 import CatchResult from './CatchResult';
 import CatchCard from './CatchCard';
 import { currentPosition, phoneKind } from './device';
+import PreviewTag from './PreviewTag';
 import './Game.css';
 
 export const CAMERA_INPUT_ID = 'spotter-camera';
@@ -103,6 +104,7 @@ export default function GameLayer({
       />
 
       <div className="spotter-dock">
+        {game.preview && <PreviewTag />}
         {game.started && progress && (
           <button type="button" className="spotter-progress" onClick={onShowCollection}>
             <strong>
@@ -140,7 +142,7 @@ export default function GameLayer({
       </div>
 
       {startOpen && !game.started && (
-        <StartScreen onStart={async (fields) => {
+        <StartScreen preview={game.preview} onStart={async (fields) => {
           await game.start(fields);
           onCloseStart();
         }} onClose={onCloseStart} onShowRules={onShowRules} />
@@ -152,6 +154,7 @@ export default function GameLayer({
           file={file}
           vehicles={vehicles}
           game={game.game}
+          preview={game.preview}
           onChoose={choose}
           onClose={closeOutcome}
           onOpenCard={(vehicleId) => {
@@ -168,6 +171,7 @@ export default function GameLayer({
           held={cardHeld}
           stampLabel={game.game?.settings?.displayStampLabel ?? 'Stamp'}
           progress={progress}
+          preview={game.preview}
           loadPhoto={game.photo}
           onClose={onCloseCard}
           onShowOnMap={(id) => {

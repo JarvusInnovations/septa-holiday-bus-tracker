@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from './api';
+import { previewRequested, gameVisibility } from './visibility';
+
+function sessionStore() {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 // The game's state changes rarely (it opens and closes on set dates), so a
 // slow refresh is plenty; the rider's own actions refresh it straight away
@@ -14,6 +23,8 @@ const REFRESH_MS = 5 * 60 * 1000;
 export default function useGame(enabled = true) {
   const [token, setToken] = useState(() => api.loadToken());
   const [game, setGame] = useState(null);
+  // Opened with ?spotter=preview, now or earlier in this visit
+  const [previewing] = useState(() => previewRequested(window.location.search, sessionStore()));
   // Small photos for the vehicle list, by catch id
   const [thumbs, setThumbs] = useState(() => new Map());
   const thumbsRef = useRef(thumbs);
@@ -63,7 +74,10 @@ export default function useGame(enabled = true) {
 
   const status = game?.status ?? 'off';
   const running = status === 'running' || status === 'uploads';
-  const visible = enabled && (running || status === 'closed');
+  // Shown to everyone once public; before that, only in a preview
+  const visibility = enabled ? gameVisibility(game, previewing) : 'hidden';
+  const visible = visibility !== 'hidden';
+  const preview = visibility === 'preview';
   const started = Boolean(token && game?.player);
 
   /** What the rider holds for each vehicle: { road, display }, each a catch or undefined. */
@@ -126,6 +140,7 @@ export default function useGame(enabled = true) {
     status,
     running,
     visible,
+    preview,
     started,
     holdings,
     thumbs,

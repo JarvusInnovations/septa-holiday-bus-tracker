@@ -471,7 +471,7 @@ function App() {
         video={data?.video ?? null}
         onSelectVehicle={focusVehicle}
         gamePanel={<SpotterPanel game={game} onStart={openStart} onShowRules={showRules} />}
-        holdings={game.started ? game.holdings : null}
+        holdings={game.visible && game.started ? game.holdings : null}
         thumbs={game.thumbs}
         stampLabel={game.game?.settings?.displayStampLabel}
         onOpenCard={openCard}

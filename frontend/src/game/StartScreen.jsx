@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { currentPosition, phoneKind } from './device';
 import { GAME_NAME } from './text';
+import PreviewTag from './PreviewTag';
 
 function photoStep(phone) {
   if (phone === 'android') return 'Tap Catch and your camera opens. Snap the bus or trolley.';
@@ -14,7 +15,7 @@ function photoStep(phone) {
  * The start screen, shown on a rider's first tap on Catch: how it works, the
  * age box, the photo permission box, the optional email, and the rules.
  */
-export default function StartScreen({ onStart, onClose, onShowRules }) {
+export default function StartScreen({ onStart, onClose, onShowRules, preview = false }) {
   const [adult, setAdult] = useState(false);
   const [photoPermission, setPhotoPermission] = useState(true);
   const [email, setEmail] = useState('');
@@ -53,6 +54,7 @@ export default function StartScreen({ onStart, onClose, onShowRules }) {
         <button type="button" className="spotter-close" onClick={onClose} aria-label="Close">
           &times;
         </button>
+        {preview && <PreviewTag />}
         <div className="coming-soon-emoji" aria-hidden="true">📸🚌✨</div>
         <h1 id="spotter-start-title">{GAME_NAME}</h1>
         <ol className="spotter-steps">

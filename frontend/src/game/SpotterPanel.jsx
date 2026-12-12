@@ -2,6 +2,7 @@ import { useState } from 'react';
 import EmailForm from './EmailForm';
 import { GAME_NAME } from './text';
 import { LIBRARY_INPUT_ID } from './GameLayer';
+import PreviewTag from './PreviewTag';
 
 /**
  * Festibus Spotter's part of the sidebar: progress, the email address, the
@@ -17,7 +18,9 @@ export default function SpotterPanel({ game, onStart, onShowRules }) {
 
   return (
     <section className="spotter-panel" aria-labelledby="spotter-panel-title">
-      <h3 id="spotter-panel-title">📸 {GAME_NAME}</h3>
+      <h3 id="spotter-panel-title">
+        📸 {GAME_NAME} {game.preview && <PreviewTag />}
+      </h3>
       {!game.started ? (
         <>
           <p className="spotter-panel-text">
