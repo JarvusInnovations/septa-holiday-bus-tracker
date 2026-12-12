@@ -1,6 +1,21 @@
 # Spec: Festibus catching game
 
-**Status:** Draft for discussion. Nothing here is built yet. Revised December 4, 2026 after SEPTA's prize offer and the phone photo tests, and again that evening: the tracker matches the vehicle itself, and prizes go to the riders who catch the most.
+**Status:** Approved by SEPTA on December 10, 2026 and being built. Version 1 is scoped by [Decisions for version 1](#decisions-for-version-1), which wins wherever an older passage disagrees.
+
+## Decisions for version 1
+
+Settled on December 12, 2026. SEPTA approved the game as described to it and set the eligibility rule. The rest are the tracker team's own calls, made to keep the first version simple and live before the buses enter service on December 21.
+
+1. **Name.** The game is called **Festibus Spotter** everywhere a rider sees it. "Catch" stays as the verb. The phrase "catch 'em all" appears nowhere in the app.
+2. **Eligibility.** SEPTA's standard for its contests: entrants must be 18 years of age or older at time of entry, and SEPTA employees and their immediate family members are not eligible. The start screen's age box reads "I am 18 or older", and the rules page carries both sentences. A younger rider can hunt with a parent, as the parent's entry.
+3. **Rules and privacy.** The tracker team runs the game, so SEPTA's lawyers do not review the rules. The app carries one short page with the rules and the privacy notice, linked from the start screen and from the collection.
+4. **Dates.** As in [Season calendar](#season-calendar). The game opens when version 1 is deployed; `startsAt` is set then.
+5. **Photo permission box.** Kept as specified, ticked to begin with, since SEPTA approved the game with it.
+6. **The LOVE Park stamp is not in version 1.** The display ends December 13, before the game is live. No `stamps` table, endpoint or screen is built. A photo of a parked bus is checked like any other catch.
+7. **Storage.** SQLite and the photos both live on one persistent volume. There is no object storage bucket in version 1. Photos are stored resized, with their location data stripped, under the volume's photo directory.
+8. **Email.** A rider can leave an email address, and it is what makes them eligible to win. Version 1 sends no email: the address is stored, and the restore link (`/api/game/save` sending mail, `/api/game/restore/:token`) waits for a mail sender to be chosen. Until then a collection lives in the browser that started it, and the app says so where it asks for the address.
+9. **Winners.** The standings are worked out by a command a person runs after entries close, which prints the fixed order. A person on the tracker team reviews the winners' photos and emails the winners by hand. No winner email is sent by the server, and the `standings` table holds only the fixed order.
+10. **Cards.** Version 1 has the capture sheet in the vehicle list and a simple card (the rider's photo, the vehicle's theme and district, when and where). Frames, shine and badges come later.
 
 ## Summary
 
