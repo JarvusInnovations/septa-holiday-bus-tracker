@@ -73,8 +73,8 @@
       "tag": {
         "text": "Cat in the Hat",
         "bg": "#ffffff",
-        "fg": "#d7261e",
-        "border": "#d7261e"
+        "fg": "#c21f18",
+        "border": "#c21f18"
       },
       "display": {
         "lat": 39.9537989,
@@ -93,7 +93,7 @@
       "ridesFrom": "2026-12-21",
       "tag": {
         "text": "Toy Story",
-        "bg": "#2f7fe0",
+        "bg": "#1a4a9e",
         "fg": "#ffd23f",
         "border": "#d7261e"
       },
@@ -115,7 +115,7 @@
       "tag": {
         "text": "Ghostbusters",
         "bg": "#ffffff",
-        "fg": "#e21b23",
+        "fg": "#c8141b",
         "border": "#111111"
       },
       "display": {
@@ -135,8 +135,8 @@
       "ridesFrom": "2026-12-21",
       "tag": {
         "text": "Candy Christmas",
-        "bg": "#ff5d8f",
-        "fg": "#b0124a",
+        "bg": "#ffc9da",
+        "fg": "#8f0d3b",
         "border": "#b0124a",
         "stripes": "#ffffff"
       },
