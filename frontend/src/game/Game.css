@@ -1002,7 +1002,13 @@
 
 .spotter-giveup-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.spotter-giveup-actions .spotter-button {
+  flex: 1 1 30%;
+  width: auto;
 }
 
 .spotter-giveup-actions .spotter-button {

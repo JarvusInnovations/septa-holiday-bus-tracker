@@ -307,6 +307,11 @@ export default function GameLayer({
           preview={game.preview}
           onChoose={choose}
           onGiveUp={giveUp}
+          onLater={() => {
+            // Left waiting: the reminder above Catch leads back to it
+            setOutcome(null);
+            setFile(null);
+          }}
           onClose={closeOutcome}
           onOpenCard={(vehicleId) => {
             closeOutcome();

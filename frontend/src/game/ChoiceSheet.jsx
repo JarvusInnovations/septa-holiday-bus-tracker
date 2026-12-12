@@ -13,7 +13,7 @@ import { vehicleTitle } from './text';
  * for a success; the rider's photo large to compare against; each vehicle a
  * big row. Closing without choosing asks once whether to give up the photo.
  */
-export default function ChoiceSheet({ result, file, vehicles, waiting = false, preview = false, onChoose, onGiveUp }) {
+export default function ChoiceSheet({ result, file, vehicles, waiting = false, preview = false, onChoose, onGiveUp, onLater }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -66,10 +66,13 @@ export default function ChoiceSheet({ result, file, vehicles, waiting = false, p
         {confirming ? (
           <div className="spotter-giveup" role="alertdialog" aria-labelledby="spotter-giveup-title">
             <h2 id="spotter-giveup-title">Give up this photo?</h2>
-            <p>It won't count unless you pick which Festibus is in it.</p>
+            <p>It won't count unless you pick which Festibus is in it. You can also pick later: it will wait for you above the Catch button.</p>
             <div className="spotter-giveup-actions">
               <button type="button" className="spotter-button" disabled={busy} onClick={() => setConfirming(false)}>
-                Pick one
+                Pick one now
+              </button>
+              <button type="button" className="spotter-button spotter-button-quiet" disabled={busy} onClick={onLater}>
+                Later
               </button>
               <button
                 type="button"

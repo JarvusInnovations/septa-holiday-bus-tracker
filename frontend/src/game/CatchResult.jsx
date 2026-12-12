@@ -50,7 +50,7 @@ function TryAgain() {
  * What happened to a photo: checking, caught (a road catch or a display
  * stamp), a choice between several, or why nothing was caught.
  */
-export default function CatchResult({ outcome, file, vehicles, game, preview = false, onChoose, onGiveUp, onClose, onOpenCard, onSaveEmail }) {
+export default function CatchResult({ outcome, file, vehicles, game, preview = false, onChoose, onGiveUp, onLater, onClose, onOpenCard, onSaveEmail }) {
   const byId = (id) => vehicles.find((v) => v.id === id);
   const settings = game?.settings;
   const progress = game?.progress ?? { road: 0, display: 0, total: vehicles.length };
@@ -131,6 +131,7 @@ export default function CatchResult({ outcome, file, vehicles, game, preview = f
           preview={preview}
           onChoose={onChoose}
           onGiveUp={onGiveUp}
+          onLater={onLater}
         />
       );
 
