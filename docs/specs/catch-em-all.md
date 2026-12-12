@@ -11,7 +11,7 @@ Settled on December 12, 2026. SEPTA approved the game as described to it and set
 3. **Rules and privacy.** The tracker team runs the game, so SEPTA's lawyers do not review the rules. The app carries one short page with the rules and the privacy notice, linked from the start screen and from the collection.
 4. **Dates.** As in [Season calendar](#season-calendar). The game opens when version 1 is deployed; `startsAt` is set then.
 5. **Photo permission box.** Kept as specified, ticked to begin with, since SEPTA approved the game with it.
-6. **The LOVE Park stamp is not in version 1.** The display ends December 13, before the game is live. No `stamps` table, endpoint or screen is built. A photo of a parked bus is checked like any other catch.
+6. **Display catches are stamps.** A vehicle has a `ridesFrom` date in `fleet.json`. A photo that matches a vehicle before that date is a **display stamp**: it goes through the same flow and the same location check as a catch, puts a "Met at LOVE Park" mark on the vehicle's row and card and reveals the card, and does not count toward the prizes. From its `ridesFrom` date the same vehicle can be caught on the road, and that catch counts. A rider can hold both for one vehicle. There is no separate stamp screen, endpoint or self-declared stamp: no photo is accepted without a location match.
 7. **Storage.** SQLite and the photos both live on one persistent volume. There is no object storage bucket in version 1. Photos are stored resized, with their location data stripped, under the volume's photo directory.
 8. **Email.** A rider can leave an email address, and it is what makes them eligible to win. Version 1 sends no email: the address is stored, and the restore link (`/api/game/save` sending mail, `/api/game/restore/:token`) waits for a mail sender to be chosen. Until then a collection lives in the browser that started it, and the app says so where it asks for the address.
 9. **Winners.** The standings are worked out by a command a person runs after entries close, which prints the fixed order. A person on the tracker team reviews the winners' photos and emails the winners by hand. No winner email is sent by the server, and the `standings` table holds only the fixed order.
@@ -37,7 +37,7 @@ The game has to fit the dates SEPTA has set for 2026:
 
 This year's fleet is 10 vehicles: 2 trolleys (Space Galaxy 9027, Independence 250 9079) and 8 buses. Allegheny 3419 re-entered on December 4. The LUCY bus 4627 is not taking part.
 
-The game opens when version 1 is deployed, after the LOVE Park display has ended. A bus that is parked and reporting its position, on display or anywhere else, is caught like any other vehicle (see [Parked vehicles](#parked-vehicles)). All 10 can only be caught on the road from December 21, so the standings are decided in the last stretch of the season.
+The game opens when version 1 is deployed, on December 12, while the 8 buses are on display at LOVE Park. A photo of a bus before its `ridesFrom` date (December 21) is a display stamp, not a catch (see [Display stamps](#display-stamps)). The trolleys are already in service, so they are caught on the road from the start. All 10 can only be caught on the road from December 21, so the standings are decided in the last stretch of the season.
 
 The game's dates:
 
@@ -127,6 +127,24 @@ A parked vehicle that is still reporting its position is catchable like any othe
 
 If a vehicle is switched off while parked, it stops reporting. The tracker then shows it at its last known position for up to 18 hours. A catch against a last-seen position is accepted only when the vehicle was parked (not on a trip) when it last reported, since a parked vehicle is probably still there and a moving one probably isn't. After 18 hours without a report, the vehicle can't be caught until it reports again.
 
+### Display stamps
+
+A vehicle with a `ridesFrom` date is not carrying riders yet. A photo matched to it, taken before that date, is a **display stamp**:
+
+- It goes through the same flow and the same location check as a catch. No photo is accepted without a location match, and the rider never says which bus it is, except to settle a choice between several that matched.
+- It puts a "Met at LOVE Park" mark on the vehicle's row and card, and reveals the card. The label is a setting.
+- It does not count toward the prizes. The result screen says so plainly, and says the bus can be caught on the road from its `ridesFrom` date.
+- From the `ridesFrom` date, a photo of the same vehicle is a road catch, which counts. A rider can hold both a stamp and a road catch for one vehicle, and one of each at most.
+
+### Display positions
+
+A bus on display may be switched off, or may report a position some way from where it actually stands. A vehicle in `fleet.json` can carry a display position: the exact spot it is parked, and the dates it is there. While that position is active:
+
+- The map shows the vehicle there, as parked, unless it is on a trip.
+- The catch check uses that position as the vehicle's location for the whole window, whether or not the vehicle is reporting.
+
+Outside its dates, or with no display position, nothing changes. Adding one is a change to `fleet.json` only.
+
 ### What the check can't do
 
 - **It doesn't look at the photo.** It proves the rider was near the vehicle, not that the vehicle is in the picture.
@@ -156,7 +174,7 @@ No phone numbers are collected to play or to save progress. Texting codes needs 
 SEPTA has offered **3 SEPTA Store gift cards** (offered December 4). SEPTA proposed drawing them among riders who found every vehicle. This design gives them to the riders who catch the most, so that there are always winners, even if nobody finds all 10. SEPTA approved the game with this rule.
 
 - **Who can enter:** entrants must be 18 years of age or older at time of entry. SEPTA employees and their immediate family members are not eligible.
-- **Standings:** riders are ranked by how many different vehicles they caught by the last catch day. Only riders with an email address on file when entries close are ranked.
+- **Standings:** riders are ranked by how many different vehicles they caught on the road by the last catch day. Display stamps do not count. Only riders with an email address on file when entries close are ranked.
 - **Winners:** the top 3. When riders are tied across the cut, a random draw among the tied riders fills the places that are left. Example: one rider has 9 and ten riders have 8. The rider with 9 wins. The other 2 prizes are drawn among the ten.
 - **The order:** after entries close, a person runs the standings command. It writes down one ordered list, by catches and in random order within each tie, and prints it. The first 3 are the winners and the rest are the line behind them. The order is fixed once and recorded, so a prize that moves on goes to a known next rider.
 - **Review:** a person on the tracker team looks at each winner's photos before the winner is emailed (see [What the check can't do](#what-the-check-cant-do)).
@@ -173,10 +191,10 @@ The tracker team runs the game, so SEPTA's lawyers do not review the rules. The 
 ## What riders see
 
 - **Catch button** on the map, shown while the game is running.
-- **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark and a small thumbnail of their photo. Uncaught rows look as they do today. This needs no new screen.
+- **The vehicle list becomes the capture sheet.** Once a rider has started, each row in the existing list gains a caught mark, a "Met at LOVE Park" mark for a display stamp, and a small thumbnail of their photo. Uncaught rows look as they do today. This needs no new screen.
 - **Cards.** Tapping a caught vehicle's thumbnail opens a simple card: the rider's photo, the vehicle's theme and district, and when and where they caught it. Frames, a number out of ten, a little shine on a new catch, badges and silhouettes for uncaught vehicles come later; the art, names and wording stay our own.
-- **Progress:** "4 of 10". A rider with no email on file also sees a line saying an address is needed to win, with the field to add one.
-- **Catch result:** a celebration that names the vehicle when it works. A short "Which one did you catch?" when two were close. When nothing matches, a plain reason ("You're about 400 m from the nearest Festibus").
+- **Progress:** "4 of 10" for road catches, and display stamps as their own smaller count. A rider with no email on file also sees a line saying an address is needed to win, with the field to add one.
+- **Catch result:** a celebration that names the vehicle when it works. For a display stamp it says plainly that it is a stamp, that it does not count toward the prize, and that the bus can be caught on the road from its `ridesFrom` date. A short "Which one did you catch?" when two were close. When nothing matches, a plain reason ("You're about 400 m from the nearest Festibus").
 - **Share:** a button to share the rider's photo with a caption through the phone's share sheet, where the phone has one.
 - **Rules:** one page with the rules and the privacy notice, linked from the start screen and from the collection.
 
@@ -198,11 +216,11 @@ Tables:
 | Table | Holds |
 | --- | --- |
 | `players` | id, hashed token, created time, age confirmed, email (optional) and when it was given, photo permission and when it last changed |
-| `catches` | player, vehicle (empty while the rider is choosing), the vehicles to choose from, time, location and where it came from (photo or browser), accuracy, distance to vehicle, the vehicle's route, photo key |
+| `catches` | player, vehicle (empty while the rider is choosing), kind (road catch or display stamp), the vehicles to choose from, time, location and where it came from (photo or browser), accuracy, distance to vehicle, the vehicle's route, photo key |
 | `positions` | vehicle, first and last time it reported at this spot, latitude, longitude, whether it was on a trip, route |
 | `standings` | player, catches counted, place in the fixed order, the random draw that set its place within a tie, when the order was fixed |
 
-A player can have only one catch per vehicle; the database enforces this.
+A player can have only one road catch and one display stamp per vehicle; the database enforces this.
 
 ### API
 
@@ -231,6 +249,16 @@ The game is switched on in `backend/config/fleet.json`, next to the fleet:
   "winnerReplyDays": 3
 }
 ```
+
+The stamp's label is `displayStampLabel`, "Met at LOVE Park" by default.
+
+A vehicle's display position is set on the vehicle:
+
+```json
+{ "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
+```
+
+`from` and `until` are Philadelphia dates and include both days.
 
 With no `game` block, the game is off and the tracker behaves as it does today. With `startsAt` set to `null` the game is off too, but the tracker already records position history, so that the first catches can be checked. A person sets `startsAt` when version 1 is deployed. The other numbers in [Checking a catch](#checking-a-catch) are settings with defaults, and can be set in the same block.
 
@@ -269,7 +297,7 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 
 ## Phases
 
-1. **Version 1.** Position history, photo data, catch check, start screen with the age gate and the optional email, anonymous players, catch flow, the capture sheet in the vehicle list, simple cards, sharing, the rules and privacy page, and the standings command. Live before the buses enter service on December 21.
+1. **Version 1.** Position history, display stamps and display positions, photo data, catch check, start screen with the age gate and the optional email, anonymous players, catch flow, the capture sheet in the vehicle list, simple cards, sharing, the rules and privacy page, and the standings command. Live before the buses enter service on December 21.
 2. **Later.** The progress email and restore link, once a mail sender is chosen. Card frames, shine, badges and silhouettes. A reviewed public gallery. Per-vehicle catch counts ("caught 1,204 times").
 
 ## Open questions
