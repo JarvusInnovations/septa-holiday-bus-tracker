@@ -16,7 +16,8 @@ function photoStep(phone) {
  * age box, the photo permission box, the optional email, and the rules.
  */
 export default function StartScreen({ onStart, onClose, onShowRules, preview = false }) {
-  const [adult, setAdult] = useState(false);
+  // Ticked to begin with, like the photo permission; the server still refuses a start without it
+  const [adult, setAdult] = useState(true);
   const [photoPermission, setPhotoPermission] = useState(true);
   const [email, setEmail] = useState('');
   const [state, setState] = useState({ busy: false, error: null });
