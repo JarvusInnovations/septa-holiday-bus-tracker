@@ -155,3 +155,34 @@ test('vehicles outside the fleet are ignored', () => {
   assert.equal(data.buses.features.length, 0);
   assert.equal(data.vehicles.length, 3);
 });
+
+test('a vehicle on display is shown at its display position when silent or close by, and only in its window', () => {
+  // Display spots 100 m north of where test vehicles report, and 1 km north
+  const near = { lat: LAT + 100 / 111195, lon: lonAt(3) };
+  const far = { lat: LAT + 1000 / 111195, lon: lonAt(3) };
+  const { vehicles: fleet } = parseFleet({
+    vehicles: [
+      { id: '3230', ridesFrom: '2026-12-21', display: { ...near, from: '2026-12-10', until: '2026-12-10' } },
+      { id: '3252', ridesFrom: '2026-12-21', display: { ...far, from: '2026-12-10' } },
+      { id: '3273', ridesFrom: '2026-12-21', display: { ...far, from: '2026-12-10' } },
+      { id: '3184', display: { ...near, until: '2026-12-09' } },
+    ],
+  });
+  // 3230 reports near its spot; 3252 reports far from its spot; 3273 is silent; 3184's display has ended
+  const data = buildModeData(fleet, reportingOf(live('3230'), live('3252'), live('3184')), NOW);
+
+  assert.equal(byId(data, '3230').status, 'parked');
+  assert.deepEqual(marker(data, '3230').geometry.coordinates, [near.lon, near.lat]);
+  assert.equal(byId(data, '3230').ridesFrom, '2026-12-21');
+
+  assert.deepEqual(marker(data, '3252').geometry.coordinates, [lonAt(3), LAT]);
+
+  assert.equal(byId(data, '3273').status, 'parked');
+  assert.deepEqual(marker(data, '3273').geometry.coordinates, [far.lon, far.lat]);
+
+  assert.deepEqual(marker(data, '3184').geometry.coordinates, [lonAt(3), LAT]);
+
+  // The next day 3230's display is over and it is shown where it reports
+  const nextDay = buildModeData(fleet, reportingOf(live('3230', { timestamp: NOW / 1000 + 86400 })), NOW + 24 * 3600 * 1000);
+  assert.deepEqual(marker(nextDay, '3230').geometry.coordinates, [lonAt(3), LAT]);
+});

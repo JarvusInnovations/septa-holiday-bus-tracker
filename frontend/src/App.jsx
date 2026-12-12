@@ -15,6 +15,10 @@ import { MapCard } from './mapCard';
 import { addHopLayers, hopVehicle } from './busHop';
 import { addTagLayer, ensureTagImages } from './tags';
 import { dinoPal } from './dinoPal';
+import useGame from './game/useGame';
+import GameLayer from './game/GameLayer';
+import SpotterPanel from './game/SpotterPanel';
+import Rules from './game/Rules';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -29,6 +33,9 @@ const HOLIDAY_EMOJIS = ['🎅', '🎄', '🎁', '✨', '☃︎', '❄️', '🦌
 
 
 const WELCOME_STORAGE_KEY = 'festibus-welcome-seen';
+
+// The game's rules and privacy page has its own address, so it can be linked
+const RULES_HASH = '#rules';
 
 // Parked vehicles are drawn a little fainter than ones in service, and ones
 // that have stopped reporting fainter still
@@ -86,6 +93,35 @@ function App() {
   const comingSoon = Boolean(data?.comingSoon);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Festibus Spotter, the photo game. Never shown in test mode.
+  const game = useGame(!isTestMode);
+  const [startOpen, setStartOpen] = useState(false);
+  const [cardVehicleId, setCardVehicleId] = useState(null);
+  const [rulesOpen, setRulesOpen] = useState(() => window.location.hash === RULES_HASH);
+  useEffect(() => {
+    const onHashChange = () => setRulesOpen(window.location.hash === RULES_HASH);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  const showRules = useCallback(() => {
+    window.location.hash = RULES_HASH;
+  }, []);
+  const closeRules = useCallback(() => {
+    // Back to the page without the #rules, without a jump or a reload
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setRulesOpen(false);
+  }, []);
+  const openStart = useCallback(() => {
+    setSidebarOpen(false);
+    setStartOpen(true);
+  }, []);
+  const closeStart = useCallback(() => setStartOpen(false), []);
+  const openCard = useCallback((vehicleId) => {
+    setSidebarOpen(false);
+    setCardVehicleId(vehicleId);
+  }, []);
+  const closeCard = useCallback(() => setCardVehicleId(null), []);
 
   // Tapping the title shakes the roof and knocks the snow off
   const [shaking, setShaking] = useState(false);
@@ -434,6 +470,11 @@ function App() {
         vehicles={data?.vehicles ?? []}
         video={data?.video ?? null}
         onSelectVehicle={focusVehicle}
+        gamePanel={<SpotterPanel game={game} onStart={openStart} onShowRules={showRules} />}
+        holdings={game.visible && game.started ? game.holdings : null}
+        thumbs={game.thumbs}
+        stampLabel={game.game?.settings?.displayStampLabel}
+        onOpenCard={openCard}
       />
       <SnowfallOverlay map={map} />
       <header
@@ -460,6 +501,21 @@ function App() {
         <div ref={mapContainer} className="map-container" />
         <StatusBanner data={data} failures={failures} isTestMode={isTestMode} />
         {comingSoon && <ComingSoon video={data.video} />}
+        {!comingSoon && (
+          <GameLayer
+            game={game}
+            vehicles={data?.vehicles ?? []}
+            startOpen={startOpen}
+            onOpenStart={openStart}
+            onCloseStart={closeStart}
+            cardVehicleId={cardVehicleId}
+            onOpenCard={openCard}
+            onCloseCard={closeCard}
+            onShowRules={showRules}
+            onShowCollection={() => setSidebarOpen(true)}
+            onShowOnMap={focusVehicle}
+          />
+        )}
         {showWelcome && (
           <Welcome
             vehicles={data.vehicles}
@@ -469,6 +525,7 @@ function App() {
           />
         )}
       </div>
+      {rulesOpen && <Rules settings={game.game?.settings} onClose={closeRules} />}
     </div>
   );
 }

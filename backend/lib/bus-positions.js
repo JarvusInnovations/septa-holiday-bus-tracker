@@ -2,7 +2,7 @@ import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 import { buildRoutesGeoJSON } from './route-predictor.js';
 import { fetchTripUpdates } from './trip-updates.js';
 import { getTrip, getRouteName } from './gtfs-loader.js';
-import { getFleet, activeNotice, guessVehicleType, VEHICLE_COLORS } from './fleet.js';
+import { getFleet, activeNotice, snapToDisplay, guessVehicleType, VEHICLE_COLORS } from './fleet.js';
 import { formatClock, localDateString } from './time.js';
 
 const SEPTA_VEHICLE_POSITIONS_URL =
@@ -38,6 +38,44 @@ const lastSeen = new Map();
 
 // Test vehicles, picked at random from whatever is currently in service
 let testFleet = [];
+
+// Called with the fleet's reports after each poll (the game's position history)
+let fleetPositionListener = null;
+
+/**
+ * Hear about every poll's fleet positions: { vehicleId, at, latitude,
+ * longitude, onTrip, routeId } for each fleet vehicle in the feed.
+ */
+export function setFleetPositionListener(listener) {
+  fleetPositionListener = listener;
+}
+
+/**
+ * Seed the last-seen positions, e.g. from the game's position history after
+ * a restart. Positions the tracker already holds are kept.
+ */
+export function rememberLastSeen(entries) {
+  for (const { vehicleId, latitude, longitude, seenAtMs } of entries) {
+    if (!lastSeen.has(vehicleId)) lastSeen.set(vehicleId, { latitude, longitude, seenAtMs });
+  }
+}
+
+function fleetReports(fleet, reporting, nowMs) {
+  const reports = [];
+  for (const entry of fleet) {
+    const live = reporting.get(entry.id);
+    if (!live) continue;
+    reports.push({
+      vehicleId: entry.id,
+      at: live.timestamp ? live.timestamp * 1000 : nowMs,
+      latitude: live.latitude,
+      longitude: live.longitude,
+      onTrip: Boolean(live.tripId),
+      routeId: live.routeId ? getRouteName(live.routeId) : null,
+    });
+  }
+  return reports;
+}
 
 function hasPosition(position) {
   return (
@@ -139,6 +177,15 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
       }
     }
 
+    // A vehicle on display is shown where it stands, as parked, when it is
+    // silent or reporting from close by. One reporting from farther away is
+    // shown where it really is.
+    const current = live && (record.status === 'in_service' || record.status === 'parked') ? live : null;
+    const display = snapToDisplay(entry, nowMs, current);
+    if (display) {
+      record = { status: 'parked', latitude: display.latitude, longitude: display.longitude, seenAtMs: nowMs };
+    }
+
     records.push({ ...record, busId: entry.id, color: entry.color, entry });
   }
 
@@ -230,6 +277,15 @@ async function fetchVehiclePositions() {
   // Atomic update: replace both modes together
   currentData = { holiday, test };
   lastSuccessMs = nowMs;
+
+  if (fleetPositionListener) {
+    // A problem recording history must never stop the map updating
+    try {
+      fleetPositionListener(fleetReports(getFleet().vehicles, reporting, nowMs));
+    } catch (error) {
+      console.error('Error recording position history:', error.message);
+    }
+  }
 }
 
 let consecutiveFailures = 0;

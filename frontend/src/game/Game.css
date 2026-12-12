@@ -1,0 +1,667 @@
+/* Festibus Spotter. The game's cards reuse the welcome card's look
+   (.coming-soon-card); this adds the pieces that are its own. */
+
+/* File inputs are opened through their labels; keep them out of sight but
+   not display:none, which some browsers won't open from a label */
+.spotter-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The Catch button and progress, along the bottom of the map */
+.spotter-dock {
+  position: absolute;
+  left: 50%;
+  /* Clear of the map's attribution line */
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 880;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.spotter-catch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 12px 30px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #c41e3a 0%, #228b22 100%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.spotter-catch-btn:active {
+  transform: scale(0.97);
+}
+
+.spotter-progress {
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(33, 33, 33, 0.92);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  font-size: 0.9rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.spotter-progress strong {
+  color: #ffe14d;
+}
+
+.spotter-pending {
+  background: #fff3cd;
+  border-color: #ffc107;
+  color: #664d03;
+  font-weight: 700;
+}
+
+/* Overlays: above the title bar's lights, below the sidebar */
+.spotter-overlay {
+  z-index: 930;
+}
+
+.spotter-card {
+  position: relative;
+  width: 100%;
+  text-align: left;
+}
+
+.spotter-card h1,
+.spotter-card .coming-soon-emoji {
+  text-align: center;
+}
+
+.spotter-card p {
+  font-size: 1rem;
+}
+
+.spotter-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.spotter-close-dark {
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 1.4rem;
+}
+
+.spotter-steps {
+  margin: 8px 0 16px 0;
+  padding-left: 1.4em;
+  line-height: 1.45;
+}
+
+.spotter-steps li + li {
+  margin-top: 6px;
+}
+
+.spotter-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.spotter-check input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  accent-color: #ffffff;
+}
+
+.spotter-check-dark {
+  color: #333;
+  font-size: 0.85rem;
+}
+
+.spotter-check-dark input {
+  accent-color: #228b22;
+}
+
+.spotter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0 4px 0;
+  font-weight: 600;
+}
+
+.spotter-field input,
+.spotter-email input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  font-size: 1rem;
+  color: #222;
+  background: #ffffff;
+}
+
+.spotter-field small {
+  font-weight: 400;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  opacity: 0.95;
+}
+
+.spotter-card .welcome-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.spotter-link {
+  display: block;
+  margin: 12px auto 0 auto;
+  border: none;
+  background: none;
+  color: #ffffff;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.spotter-link-dark {
+  color: #1b6e1b;
+  font-size: 0.85rem;
+  margin-top: 10px;
+}
+
+.spotter-error {
+  margin-top: 8px !important;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #fff3cd;
+  color: #664d03 !important;
+  font-size: 0.9rem !important;
+  text-shadow: none;
+}
+
+.spotter-photo {
+  display: block;
+  width: 100%;
+  max-height: 32vh;
+  object-fit: cover;
+  margin: 8px 0 12px 0;
+  border: 3px solid #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.spotter-vehicle-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.25rem !important;
+  font-weight: 800;
+  text-align: center;
+}
+
+.spotter-muted-light {
+  text-align: center;
+  opacity: 0.9;
+  font-size: 0.95rem !important;
+}
+
+.spotter-progress-big {
+  margin-top: 8px !important;
+  text-align: center;
+  font-size: 1.6rem !important;
+  font-weight: 800;
+  color: #ffe14d;
+}
+
+.spotter-note {
+  margin-top: 10px !important;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.95rem !important;
+}
+
+/* Theme name tags, as on the map */
+.spotter-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 2px solid;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-shadow: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.spotter-tag-backed {
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+/* "Which one did you catch?" */
+.spotter-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.spotter-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #222;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spotter-choice:disabled {
+  opacity: 0.6;
+}
+
+.spotter-choice-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.spotter-choice-detail {
+  color: #555;
+  font-size: 0.85rem;
+}
+
+/* The email form, in the sidebar and after a first catch */
+.spotter-email {
+  margin: 10px 0;
+}
+
+.spotter-email-why {
+  margin: 0 0 6px 0 !important;
+  font-size: 0.85rem !important;
+  line-height: 1.35;
+}
+
+.spotter-email-row {
+  display: flex;
+  gap: 6px;
+}
+
+.spotter-email-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.spotter-email-row button {
+  flex-shrink: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: #228b22;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.spotter-panel .spotter-email-row input {
+  border-color: #cfd8cf;
+}
+
+/* The sidebar section */
+.spotter-panel {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 2px solid #228b22;
+  border-radius: 10px;
+  background: #f6fbf6;
+}
+
+.spotter-panel h3 {
+  margin: 0 0 8px 0 !important;
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
+  color: #c41e3a !important;
+}
+
+.spotter-panel-text {
+  margin: 0 0 10px 0;
+  color: #555;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.spotter-panel-progress {
+  margin: 0 0 8px 0;
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.spotter-panel-progress strong {
+  font-size: 1.2rem;
+  color: #1b6e1b;
+}
+
+.spotter-panel-stamps {
+  color: #8a6d00;
+}
+
+.spotter-panel-hint {
+  margin: 6px 0 0 0;
+  color: #777;
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.spotter-button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #c41e3a 0%, #228b22 100%);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.spotter-button-quiet {
+  background: #ffffff;
+  border: 2px solid #228b22;
+  color: #1b6e1b;
+}
+
+/* Marks in the vehicle list, and on cards */
+.spotter-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.spotter-mark {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.spotter-mark-caught {
+  background: #e3f3e3;
+  color: #1b6e1b;
+}
+
+.spotter-mark-stamp {
+  background: #fff4c2;
+  color: #7a5c00;
+}
+
+.spotter-thumb {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  padding: 0;
+  border: 2px solid #228b22;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eee;
+  cursor: pointer;
+}
+
+.spotter-thumb-stamp {
+  border-color: #e0b000;
+}
+
+.spotter-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A card: the rider's photo on top, the vehicle below */
+.spotter-catch-card {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  max-height: 100%;
+  overflow-y: auto;
+  border: 4px solid #ffffff;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.spotter-catch-card-photo {
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(135deg, #c41e3a 0%, #228b22 100%);
+}
+
+.spotter-catch-card-photo img,
+.spotter-photo-loading {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.spotter-catch-card-body {
+  padding: 14px 18px 18px 18px;
+  color: #222;
+}
+
+.spotter-catch-card-body h2 {
+  margin: 0 0 6px 0;
+  font-size: 1.35rem;
+}
+
+.spotter-card-details {
+  margin: 8px 0;
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.spotter-card-line {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+
+.spotter-card-note {
+  margin: 10px 0 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff8dc;
+  color: #6b5200;
+  font-size: 0.85rem;
+}
+
+.spotter-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.spotter-card-actions .spotter-button {
+  margin-top: 0;
+}
+
+/* The rules and privacy page */
+.spotter-rules {
+  position: fixed;
+  inset: 0;
+  z-index: 990;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.spotter-rules-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, #c41e3a 0%, #228b22 100%);
+  color: #ffffff;
+}
+
+.spotter-rules-header h1 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.spotter-rules-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 20px 32px 20px;
+  color: #333;
+  line-height: 1.55;
+}
+
+.spotter-rules-body > * {
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.spotter-rules-body h2 {
+  margin-top: 22px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #228b22;
+  font-size: 1.05rem;
+  color: #c41e3a;
+}
+
+.spotter-rules-body h3 {
+  margin-top: 14px;
+  margin-bottom: 4px;
+  font-size: 0.95rem;
+}
+
+.spotter-rules-body p,
+.spotter-rules-body li {
+  font-size: 0.92rem;
+}
+
+.spotter-rules-body p + p {
+  margin-top: 8px;
+}
+
+.spotter-rules-body ul {
+  padding-left: 1.3em;
+}
+
+.spotter-rules-body li + li {
+  margin-top: 6px;
+}
+
+.spotter-rules-body a {
+  color: #1b6e1b;
+}
+
+.spotter-rules-dates {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.spotter-rules-dates th,
+.spotter-rules-dates td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+  vertical-align: top;
+}
+
+.spotter-rules-dates th {
+  font-weight: 600;
+  width: 55%;
+}
+
+.spotter-rules .show-map-btn {
+  display: block;
+  margin-top: 24px;
+}
+
+/* Shown on the game's screens while it is a preview, not yet public */
+.spotter-preview-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px dashed rgba(0, 0, 0, 0.45);
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #664d03;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-shadow: none;
+  vertical-align: middle;
+}
+
+.spotter-dock .spotter-preview-tag,
+.spotter-card > .spotter-preview-tag {
+  pointer-events: auto;
+}
+
+.spotter-card > .spotter-preview-tag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+}

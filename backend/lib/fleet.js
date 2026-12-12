@@ -1,6 +1,13 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseGame } from './game-config.js';
+import { localDateString } from './time.js';
+import { distanceMeters } from './geo.js';
+
+// A vehicle reporting from farther than this from its display position is
+// taken to be somewhere else (driving in, driving home), and is not snapped
+export const DISPLAY_RADIUS_METERS = 300;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +24,7 @@ export const VEHICLE_COLORS = [
   '#26c6da',
 ];
 
-const EMPTY_FLEET = { vehicles: [], notice: null, video: null };
+const EMPTY_FLEET = { vehicles: [], notice: null, video: null, game: null };
 
 let cached = EMPTY_FLEET;
 let cachedMtimeMs = null;
@@ -64,11 +71,71 @@ function parseRidesFrom(raw, id) {
   return value;
 }
 
+function parseDate(raw, what) {
+  const value = String(raw);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = match && new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (!match || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) {
+    throw new Error(`${what} "${value}" is not a date (use YYYY-MM-DD)`);
+  }
+  return value;
+}
+
+/**
+ * Where a vehicle stands on display, such as a bus parked at LOVE Park, and
+ * the days it is there (Philadelphia dates, both included; either may be
+ * left out). See snapToDisplay for when it is used.
+ */
+function parseDisplay(raw, id) {
+  if (raw == null) return null;
+  const { lat, lon } = raw;
+  if (typeof lat !== 'number' || typeof lon !== 'number' || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    throw new Error(`fleet vehicle ${id} has a display position without a valid lat and lon`);
+  }
+  const from = raw.from == null ? null : parseDate(raw.from, `fleet vehicle ${id} display from`);
+  const until = raw.until == null ? null : parseDate(raw.until, `fleet vehicle ${id} display until`);
+  if (from && until && from > until) {
+    throw new Error(`fleet vehicle ${id} has a display position that ends before it starts`);
+  }
+  const radius = raw.radius ?? DISPLAY_RADIUS_METERS;
+  if (typeof radius !== 'number' || !(radius > 0)) {
+    throw new Error(`fleet vehicle ${id} has a display radius that is not a positive number of meters`);
+  }
+  return { latitude: lat, longitude: lon, from, until, radiusMeters: radius };
+}
+
+/** A vehicle's display position if it is active at a moment, else null. */
+export function activeDisplay(vehicle, ms) {
+  const display = vehicle?.display;
+  if (!display) return null;
+  const day = localDateString(ms);
+  if (display.from && day < display.from.replaceAll('-', '')) return null;
+  if (display.until && day > display.until.replaceAll('-', '')) return null;
+  return display;
+}
+
+/**
+ * The display position a vehicle snaps to at a moment, or null. It snaps only
+ * when both hold: the moment is inside the display's dates, and the vehicle
+ * is either not reporting a current position or reporting one within the
+ * display's radius. A vehicle reporting from farther away is where it says.
+ *
+ * @param {object} vehicle - a fleet vehicle
+ * @param {number} ms
+ * @param {object|null} latest - its current reported position, or null if it isn't reporting one
+ */
+export function snapToDisplay(vehicle, ms, latest) {
+  const display = activeDisplay(vehicle, ms);
+  if (!display) return null;
+  if (latest && distanceMeters(latest, display) > display.radiusMeters) return null;
+  return display;
+}
+
 /**
  * Validate and normalize fleet config.
  *
  * @param {object} raw - parsed fleet.json
- * @returns {{vehicles: object[], notice: object|null, video: object|null}}
+ * @returns {{vehicles: object[], notice: object|null, video: object|null, game: object|null}}
  */
 export function parseFleet(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.vehicles)) {
@@ -103,6 +170,7 @@ export function parseFleet(raw) {
       ridesFrom: parseRidesFrom(entry.ridesFrom, id),
       // A friendly plug shown with the vehicle's card, if it has one
       promo: parsePromo(entry.promo, id),
+      display: parseDisplay(entry.display, id),
     };
   });
 
@@ -121,7 +189,8 @@ export function parseFleet(raw) {
     }
   }
 
-  return { vehicles, notice, video: parseVideo(raw.video) };
+  // Festibus Spotter, the photo game; null (off) when there is no game block
+  return { vehicles, notice, video: parseVideo(raw.video), game: parseGame(raw.game) };
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;

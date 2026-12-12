@@ -8,7 +8,7 @@ Track SEPTA's decorated holiday buses in real-time across Philadelphia. See wher
 
 ```
 ├── backend/          # Fastify API server
-│   ├── bin/          # Scripts (GTFS download)
+│   ├── bin/          # Scripts (GTFS download, game standings)
 │   ├── config/       # The decorated fleet (fleet.json)
 │   ├── data/gtfs/    # Downloaded GTFS schedule data
 │   ├── lib/          # Feed polling, schedule loading and route prediction
@@ -101,6 +101,97 @@ To show a banner on the map (for example on a night when the whole fleet is on d
 }
 ```
 
+### Display positions
+
+A vehicle parked on display (such as a bus at LOVE Park) can be given the exact spot it stands, so the map and the game place it there:
+
+```json
+{ "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
+```
+
+- `lat` and `lon` are required. `from` and `until` are Philadelphia dates and include both days; leave either out for no limit that way.
+- `radius` is optional: meters, 300 by default.
+
+A vehicle snaps to its display position only when both hold: the time is inside the display's dates, and the vehicle is either not reporting a current position or reporting one within `radius` of the display position. While snapped it is shown there as parked. A vehicle inside the dates but reporting from farther away (driving in, driving home, moved elsewhere) is shown where it really is, and outside the dates nothing snaps, however close it is. Festibus Spotter's catch check uses the same rule at the time a photo was taken. Adding or changing a display position is a fleet.json change only.
+
+## Festibus Spotter (the photo game)
+
+Riders catch a Festibus by taking a photo of it up close; the tracker works out which vehicle it was from where and when the photo was taken. The design is in [docs/specs/catch-em-all.md](docs/specs/catch-em-all.md).
+
+The game is set by a `game` block in `fleet.json`:
+
+```json
+"game": {
+  "startsAt": "2026-12-12T00:00:00-05:00",
+  "endsAt": "2026-12-31T23:59:59-05:00",
+  "uploadsEndAt": "2027-01-03T23:59:59-05:00",
+  "catchRadiusMeters": 150,
+  "winnerReplyDays": 3,
+  "displayStampLabel": "Met at LOVE Park"
+}
+```
+
+- **No `game` block:** the game is off and the tracker behaves as it always has. No storage is touched.
+- The game takes catches between `startsAt` and `uploadsEndAt`. `endsAt` is the last moment a photo can be taken and count; photos taken in time, and email addresses, can be added until `uploadsEndAt`. With `startsAt: null` it takes none, but position history is still recorded.
+- Every number the catch check uses is a setting with a default, in `backend/lib/game-config.js` (radius, accuracy limit, the window around a photo's time, how long a parked vehicle stays catchable after it goes quiet, photo size, rate limits).
+- A photo matched to a vehicle before its `ridesFrom` date is a display stamp, marked with `displayStampLabel`. It does not count toward the prizes.
+
+### Public, or preview only
+
+Whether riders see the game is a separate switch, the `GAME_PUBLIC` environment variable:
+
+- **`GAME_PUBLIC` unset or `false`:** the page shows no trace of the game, unless it was opened with **`?spotter=preview`** (for example `https://festibuses.septa.mobi/?spotter=preview`). That visit then gets the whole game, against the real data, with a small "Preview" tag on the game's screens, and the browser remembers it until the tab is closed.
+- **`GAME_PUBLIC=true` (or `1`):** everyone sees the game, and the parameter does nothing.
+
+The preview is a switch on what the page shows, not a lock: the API answers the same either way, and catches made in a preview are real.
+
+### Where the game's data lives
+
+Everything the game keeps (players, catches, photos, choices waiting on the rider, position history and the standings) is objects in one private Google Cloud Storage bucket; the pod itself keeps nothing. The object names are listed in the spec.
+
+- **`GAME_BUCKET`** names the bucket. Credentials come from Application Default Credentials: set `GOOGLE_APPLICATION_CREDENTIALS` to a mounted service account key that can read and write it.
+- **`GAME_DATA_DIR`** instead keeps the same objects as files in a local directory, for development and tests:
+
+  ```bash
+  cd backend
+  GAME_DATA_DIR=./data/game npm run dev
+  ```
+
+- With a `game` block and neither set, the server stops at startup and says so.
+
+Position history is held in memory and written to the bucket about once a minute and on shutdown, so a crash can lose up to a minute of it. It is read back on startup, so last-seen positions are no longer forgotten on restart while the game is configured.
+
+The tracker team deletes all game data, photos and email addresses included, by March 2, 2027 (60 days after the season ends). Nothing deletes it on its own: this purge is a manual step (see the season-end checklist below), unless a bucket rule is added later to do it.
+
+The API is under `/api/game` (see the spec). The rules and privacy page is at `/#rules`.
+
+### Launch checklist
+
+1. The bucket exists (`jarvus-festibus-game`, us-east4), and a service account key that can read and write it is in the cluster as the sealed secret `festibus-game-gcs` (key `key.json`).
+2. `GAME_BUCKET` is set in `kubernetes/deployment.yaml` (it is, to `jarvus-festibus-game`), and the deployment is applied, so the pod has the bucket, the key and `GAME_PUBLIC: "false"`. **Apply this before releasing:** an image with the game block will not start without `GAME_BUCKET` or `GAME_DATA_DIR`.
+3. `startsAt` is set in `fleet.json` (it is: December 12, 2026).
+4. Release, and deploy the release.
+5. Test against production with `?spotter=preview`.
+6. Set `GAME_PUBLIC` to `"true"` in the deployment and restart: the game is live for everyone.
+
+### Season-end checklist
+
+1. After entries close (January 3, 11:59 pm), run the standings command below, review the winners' photos and email the winners by hand.
+2. Send SEPTA the winners' names and email addresses once they have replied.
+3. **By March 2, 2027, delete all game data from the bucket**, photos and email addresses included: every object in `jarvus-festibus-game`. This is a manual step; nothing deletes it otherwise.
+
+### Standings
+
+After entries close, a person runs the standings command with the same `GAME_BUCKET` and credentials as the server (on the cluster, in the pod):
+
+```bash
+cd backend
+node bin/standings.js                                     # fix the order once, or print it if already fixed
+node bin/standings.js --remove-catch <player key>/<id>    # remove a catch whose photo doesn't show the vehicle, then work it out again
+```
+
+It lists the bucket's players and catches, ranks riders with an email address by road catches, draws at random within ties, writes the order once to `standings/order.json`, and prints it with the winners' email addresses and photo objects to review. `--remove-catch` takes a catch as printed (for example `3f9a…e1/9902-road`), deletes it and its photos, notes the removal in the order, and works the order out again with the same draws. It sends no email: the winners are emailed by hand.
+
 ## What the Map Shows
 
 Each vehicle in the fleet is in one of four states:
@@ -114,7 +205,7 @@ Each vehicle in the fleet is in one of four states:
 
 As a vehicle nears the end of a trip, the start of the next trip it's scheduled to run is drawn as a dashed line.
 
-The last-seen positions are held in memory, so they're forgotten when the server restarts.
+The last-seen positions are held in memory. Without the game they're forgotten when the server restarts; with a `game` block they're read back from the game's position history.
 
 ## Schedule Data
 
@@ -125,7 +216,7 @@ A copy of SEPTA's schedule is baked into the Docker image when it's built. The s
 ## Tests
 
 ```bash
-cd backend && npm test          # unit tests (time, fleet, routing, vehicle status)
+cd backend && npm test          # unit tests (time, fleet, routing, vehicle status, the game)
 cd frontend && npm run lint
 ```
 

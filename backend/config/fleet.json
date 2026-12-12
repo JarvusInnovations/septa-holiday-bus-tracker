@@ -7,6 +7,14 @@
     "text": "Vote for your favorite Festibus at LOVE Park: Sat\u00a0Dec\u00a012,\u00a011–7; Sun\u00a0Dec\u00a013,\u00a011–3",
     "endsAt": "2026-12-13T15:00:00-05:00"
   },
+  "game": {
+    "startsAt": "2026-12-12T00:00:00-05:00",
+    "endsAt": "2026-12-31T23:59:59-05:00",
+    "uploadsEndAt": "2027-01-03T23:59:59-05:00",
+    "catchRadiusMeters": 150,
+    "winnerReplyDays": 3,
+    "displayStampLabel": "Met at LOVE Park"
+  },
   "vehicles": [
     {
       "id": "9027",

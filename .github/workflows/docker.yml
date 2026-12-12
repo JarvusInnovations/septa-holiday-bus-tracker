@@ -33,11 +33,12 @@ jobs:
           npm ci
           npm test
 
-      - name: Lint and build frontend
+      - name: Lint, test and build frontend
         working-directory: frontend
         run: |
           npm ci
           npm run lint
+          npm test
           npm run build
 
   build:

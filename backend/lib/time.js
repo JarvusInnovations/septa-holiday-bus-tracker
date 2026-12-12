@@ -99,3 +99,15 @@ export function formatServiceSeconds(seconds) {
   const period = h >= 12 ? 'PM' : 'AM';
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${period}`;
 }
+
+/**
+ * Epoch milliseconds of a wall-clock time in the agency time zone, such as
+ * a camera's capture time that came with no offset. Month is 1-12.
+ */
+export function zonedTimeToMs(year, month, day, hour = 0, minute = 0, second = 0) {
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  // The offset at the guess can differ from the offset at the answer near a
+  // clock change, so settle it with a second pass
+  const first = asUtc - tzOffsetMs(asUtc);
+  return asUtc - tzOffsetMs(first);
+}
