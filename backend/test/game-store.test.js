@@ -28,6 +28,13 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+async function drain(stream) {
+  assert.ok(stream);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
 const keyOf = (name) => hashToken(name);
 const newPlayer = (name = 'p1', extra = {}) =>
   store.createPlayer(keyOf(name), { nowMs: T, photoPermission: true, ...extra });
@@ -126,8 +133,10 @@ test('photos are read only under the player\'s own key', async () => {
   const a = await newPlayer('a');
   const b = await newPlayer('b');
   await store.addCatch(a.key, catchOf('9027'), PHOTOS);
-  assert.ok(await store.photoStream(a.key, '9027-road'));
-  assert.ok(await store.photoStream(a.key, '9027-road', 'thumb'));
+  // Read each stream to its end: a stream left open would still be opening its file when
+  // afterEach removes the directory, and fail the file with an ENOENT after the test ended.
+  assert.deepEqual(await drain(await store.photoStream(a.key, '9027-road')), PHOTOS.full);
+  assert.deepEqual(await drain(await store.photoStream(a.key, '9027-road', 'thumb')), PHOTOS.thumb);
   assert.equal(await store.photoStream(b.key, '9027-road'), null);
   assert.equal(await store.photoStream(a.key, '../../players/x'), null);
 });
