@@ -6,6 +6,12 @@ import GitHubIcon from './icons/GitHubIcon';
 import VideoTeaser from './VideoTeaser';
 import { notRidingYet, shortRidesFrom } from './ridesFrom';
 
+// The road catch's photo when there is one, else the display stamp's
+function thumbOf(held, thumbs) {
+  const entry = held?.road ?? held?.display;
+  return entry ? thumbs?.get(entry.id) : undefined;
+}
+
 function statusLabel(vehicle) {
   if (notRidingYet(vehicle) && vehicle.status !== 'last_seen') {
     return `From ${shortRidesFrom(vehicle.ridesFrom)}`;
@@ -23,7 +29,11 @@ function statusLabel(vehicle) {
   }
 }
 
-function VehicleRow({ vehicle, onSelect }) {
+/**
+ * A row in the vehicle list. Once a rider plays Festibus Spotter it also
+ * carries their marks for the vehicle and a thumbnail that opens its card.
+ */
+function VehicleRow({ vehicle, onSelect, held, thumbUrl, stampLabel, onOpenCard }) {
   const Icon = vehicle.type === 'trolley' ? TrolleyIcon : BusIcon;
   const onMap = vehicle.status !== 'not_reporting';
   const heading = [vehicle.id, vehicle.district].filter(Boolean).join(' · ');
@@ -40,16 +50,43 @@ function VehicleRow({ vehicle, onSelect }) {
         <span className="vehicle-text">
           <span className="vehicle-heading">{heading}</span>
           {vehicle.name && <span className="vehicle-name">{vehicle.name}</span>}
+          {held && (
+            <span className="spotter-marks">
+              {held.road && <span className="spotter-mark spotter-mark-caught">✓ Caught</span>}
+              {held.display && <span className="spotter-mark spotter-mark-stamp">★ {stampLabel}</span>}
+            </span>
+          )}
         </span>
         <span className={`vehicle-status vehicle-status-${vehicle.status}`}>
           {statusLabel(vehicle)}
         </span>
       </button>
+      {held && (
+        <button
+          className={held.road ? 'spotter-thumb' : 'spotter-thumb spotter-thumb-stamp'}
+          onClick={() => onOpenCard(vehicle.id)}
+          aria-label={`Your card for ${vehicle.name || vehicle.id}`}
+        >
+          {thumbUrl && <img src={thumbUrl} alt="" />}
+        </button>
+      )}
     </li>
   );
 }
 
-export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, video, onSelectVehicle }) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+  comingSoon,
+  vehicles,
+  video,
+  onSelectVehicle,
+  gamePanel = null,
+  holdings = null,
+  thumbs = null,
+  stampLabel = null,
+  onOpenCard = null,
+}) {
   // Escape closes the sidebar
   useEffect(() => {
     if (!isOpen) return;
@@ -96,6 +133,8 @@ export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, video, 
             </p>
           )}
 
+          {gamePanel}
+
           {video && (
             <div className="sidebar-video">
               <VideoTeaser video={video} />
@@ -107,7 +146,15 @@ export default function Sidebar({ isOpen, onClose, comingSoon, vehicles, video, 
               <h3>Holiday Vehicles</h3>
               <ul className="vehicle-list">
                 {vehicles.map((vehicle) => (
-                  <VehicleRow key={vehicle.id} vehicle={vehicle} onSelect={onSelectVehicle} />
+                  <VehicleRow
+                    key={vehicle.id}
+                    vehicle={vehicle}
+                    onSelect={onSelectVehicle}
+                    held={holdings?.get(vehicle.id)}
+                    thumbUrl={thumbOf(holdings?.get(vehicle.id), thumbs)}
+                    stampLabel={stampLabel}
+                    onOpenCard={onOpenCard}
+                  />
                 ))}
               </ul>
               <p className="vehicle-note">
