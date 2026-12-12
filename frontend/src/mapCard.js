@@ -29,7 +29,11 @@ export class MapCard {
     const tip = document.createElement('div');
     tip.className = 'map-card-tip';
 
-    this._body.append(close);
+    // Extras that outlive content updates (the dinosaur's plug) sit below the content
+    this._extra = document.createElement('div');
+    this._extra.className = 'map-card-extra';
+
+    this._body.append(close, this._extra);
     this._root.append(this._body, tip);
     // Taps on the card shouldn't fall through to the map underneath
     for (const type of ['click', 'dblclick', 'touchstart', 'mousedown', 'wheel']) {
@@ -53,7 +57,13 @@ export class MapCard {
   setDOMContent(node) {
     if (this._content) this._content.remove();
     this._content = node;
-    this._body.append(node);
+    this._body.insertBefore(node, this._extra);
+    return this;
+  }
+
+  /** Content kept across setDOMContent calls, shown below the main content. */
+  setExtra(node) {
+    this._extra.replaceChildren(...(node ? [node] : []));
     return this;
   }
 
@@ -65,10 +75,14 @@ export class MapCard {
   }
 
   // Nudge the map so the card isn't hidden under the lights or the status
-  // banner along the top edge, or off the sides. Skipped mid-flight, where
-  // the camera is already heading somewhere.
-  _panIntoView(map) {
-    if (!this._open || map.isMoving()) return;
+  // banner along the top edge, or off the sides. Mid-flight, where the camera
+  // is already heading somewhere, it waits for the flight to land.
+  _panIntoView(map, afterFlight = false) {
+    if (!this._open) return;
+    if (map.isMoving()) {
+      if (!afterFlight) map.once('moveend', () => this._panIntoView(map, true));
+      return;
+    }
     const card = this._root.getBoundingClientRect();
     const area = map.getContainer().getBoundingClientRect();
     const banner = document.querySelector('.status-banner')?.getBoundingClientRect();

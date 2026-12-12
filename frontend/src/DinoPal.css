@@ -1,0 +1,203 @@
+/* The dinosaur that pops up at the bottom of a vehicle's card. See dinoPal.js.
+   Never put "popup", "promo", "ad" or "banner" in these class names. */
+
+.dino-pal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-areas:
+    'bubble bubble'
+    'critter link';
+  align-items: end;
+  column-gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #c8d6c0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* The dinosaur stands on the card's bottom edge and peeks up from behind it */
+.dino-pal-critter {
+  grid-area: critter;
+  align-self: end;
+  height: 46px;
+  margin-bottom: -12px;
+  overflow: hidden;
+}
+
+.dino-pal-critter svg {
+  display: block;
+  width: 42px;
+  height: 46px;
+  transform: translateY(105%);
+  animation: dino-peek 0.6s cubic-bezier(0.3, 1.6, 0.6, 1) 0.3s forwards;
+}
+
+.dino-skin { fill: #43a047; }
+.dino-far { fill: #2e7d32; }
+.dino-belly { fill: #c5e1a5; }
+.dino-spike { fill: #f6c344; }
+.dino-arm { fill: none; stroke: #2e7d32; stroke-width: 3; stroke-linecap: round; }
+.dino-cheek { fill: #ff8a80; opacity: 0.6; }
+.dino-smile { fill: none; stroke: #1b4d1f; stroke-width: 1.6; stroke-linecap: round; }
+.dino-nostril { fill: #1b4d1f; }
+.dino-hat { fill: #d7261e; }
+.dino-trim { fill: #ffffff; }
+
+.dino-pal-critter .dino-head {
+  transform-box: fill-box;
+  transform-origin: 30% 90%;
+  animation: dino-bob 3.6s ease-in-out 1.2s infinite;
+}
+
+.dino-pal-critter .dino-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dino-blink 4.2s linear 1.6s infinite;
+}
+
+.dino-pal-bubble {
+  grid-area: bubble;
+  position: relative;
+  margin-bottom: 9px;
+  padding: 6px 10px 7px;
+  background: #f1f8e9;
+  border: 1.5px solid #7cb342;
+  border-radius: 12px;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 0 100%;
+  animation: dino-say 0.3s ease-out 0.75s forwards;
+}
+
+/* Tail of the speech bubble, pointing down at the dinosaur */
+.dino-pal-bubble::before,
+.dino-pal-bubble::after {
+  content: '';
+  position: absolute;
+  left: 26px;
+  bottom: -10px;
+  border: 6px solid transparent;
+  border-top: 10px solid #7cb342;
+  border-bottom: none;
+}
+
+.dino-pal-bubble::after {
+  bottom: -7.5px;
+  border-top-color: #f1f8e9;
+}
+
+.dino-pal-kicker {
+  margin: 0 18px 2px 0;
+  color: #558b2f;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dino-pal-text {
+  margin: 0;
+  color: #222;
+}
+
+.dino-pal-link {
+  grid-area: link;
+  align-self: center;
+  display: block;
+  padding: 2px 0;
+  opacity: 0;
+  animation: dino-say 0.3s ease-out 0.75s forwards;
+  color: #1b5e20;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dino-pal-link-text {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dino-pal-link:focus-visible {
+  outline: 2px solid #1b5e20;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.dino-pal-host {
+  display: block;
+  color: #5f6b5a;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.dino-pal-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 36px tap area, drawn small in the bubble's corner */
+.dino-pal-close {
+  position: absolute;
+  top: 8px;
+  right: -7px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: #5f6b5a;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  animation: dino-say 0.3s ease-out 0.75s forwards;
+}
+
+.dino-pal-close:focus-visible {
+  outline: 2px solid #1b5e20;
+  outline-offset: -6px;
+  border-radius: 50%;
+}
+
+@keyframes dino-peek {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes dino-say {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dino-bob {
+  0%, 70%, 100% { transform: rotate(0); }
+  78% { transform: rotate(-6deg); }
+  86% { transform: rotate(3deg); }
+  92% { transform: rotate(-1deg); }
+}
+
+@keyframes dino-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dino-pal-critter svg,
+  .dino-pal-bubble,
+  .dino-pal-link,
+  .dino-pal-close {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .dino-pal-critter .dino-head,
+  .dino-pal-critter .dino-eye {
+    animation: none;
+  }
+}

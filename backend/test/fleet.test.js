@@ -15,7 +15,7 @@ test('vehicles get a type, color and null theme by default', () => {
     ],
   });
   assert.deepEqual(vehicles[0], {
-    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], tag: null, ridesFrom: null,
+    id: '3416', type: 'bus', district: 'Allegheny', name: null, color: VEHICLE_COLORS[0], tag: null, ridesFrom: null, promo: null,
   });
   assert.equal(vehicles[1].type, 'trolley');
   assert.equal(vehicles[1].name, 'Home Alone');
@@ -75,4 +75,15 @@ test('a vehicle can carry a theme name tag in its own colors', () => {
   assert.deepEqual(vehicles[0].tag, { text: 'Bluey', bg: '#8dd0f5', fg: '#1d3c78', border: '#1d3c78', stripes: null });
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', tag: { text: 'X', bg: 'blue', fg: '#000000' } }] }), /invalid tag bg/);
   assert.throws(() => parseFleet({ vehicles: [{ id: '1', tag: { bg: '#000000', fg: '#000000' } }] }), /tag with no text/);
+});
+
+test('a vehicle can carry a promo with an https link', () => {
+  const promo = { text: 'Rawr! Visit the museum.', linkText: 'Learn more', url: 'https://example.org' };
+  const { vehicles } = parseFleet({ vehicles: [{ id: '3273', promo }] });
+  assert.deepEqual(vehicles[0].promo, { ...promo, url: 'https://example.org/' });
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, url: 'http://example.org' } }] }), /promo with an invalid url/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, url: 'javascript:alert(1)' } }] }), /promo with an invalid url/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, text: '' } }] }), /promo without text/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, linkText: undefined } }] }), /promo without text/);
+  assert.throws(() => parseFleet({ vehicles: [{ id: '1', promo: { ...promo, text: 'x'.repeat(161) } }] }), /promo without text/);
 });

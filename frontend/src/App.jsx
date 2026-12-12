@@ -14,6 +14,7 @@ import { busPopupContent, stopPopupContent } from './popups';
 import { MapCard } from './mapCard';
 import { addHopLayers, hopVehicle } from './busHop';
 import { addTagLayer, ensureTagImages } from './tags';
+import { dinoPal } from './dinoPal';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -121,6 +122,7 @@ function App() {
     const popup = new MapCard({ offsetY: -44 })
       .setLngLat(feature.geometry.coordinates)
       .setDOMContent(busPopupContent(vehicle, isTestMode))
+      .setExtra(dinoPal(vehicle))
       .addTo(mapInstance);
     popup.on('close', () => {
       if (busPopupRef.current?.popup === popup) busPopupRef.current = null;
