@@ -19,15 +19,23 @@ function el(tag, className, text) {
  * @param {string|undefined} options.thumbUrl - the rider's thumbnail, once loaded
  * @param {string} options.stampLabel - "Met at LOVE Park"
  * @param {object} options.vehicle - from the map data, for its ridesFrom date
+ * @param {function} options.onOpenCard - opens the rider's card for this vehicle
  */
-export function spotterCardLines({ held, thumbUrl, stampLabel, vehicle }) {
+export function spotterCardLines({ held, thumbUrl, stampLabel, vehicle, onOpenCard }) {
   const root = el('div', 'map-card-spotter');
+  const open = () => onOpenCard(vehicle.id);
+  // The thumbnail opens the rider's card too
+  const thumb = el('button', 'map-card-spotter-thumb');
+  thumb.type = 'button';
+  thumb.setAttribute('aria-label', 'See your card');
+  thumb.addEventListener('click', open);
   if (thumbUrl) {
-    const img = el('img', 'map-card-spotter-thumb');
+    const img = el('img');
     img.src = thumbUrl;
-    img.alt = 'Your photo';
-    root.append(img);
+    img.alt = '';
+    thumb.append(img);
   }
+  root.append(thumb);
   const lines = el('div', 'map-card-spotter-lines');
   if (held.road) {
     const line = el('div', 'map-card-line');
@@ -42,6 +50,10 @@ export function spotterCardLines({ held, thumbUrl, stampLabel, vehicle }) {
   if (!held.road) {
     lines.append(el('div', 'map-card-line map-card-muted', `Catch it on the road from ${roadFromText(vehicle)}.`));
   }
+  const see = el('button', 'map-card-spotter-open', 'See your card ›');
+  see.type = 'button';
+  see.addEventListener('click', open);
+  lines.append(see);
   root.append(lines);
   return root;
 }

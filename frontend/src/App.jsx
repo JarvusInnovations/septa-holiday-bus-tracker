@@ -13,7 +13,8 @@ import useMapData from './useMapData';
 import { busPopupContent, stopPopupContent } from './popups';
 import { MapCard } from './mapCard';
 import { addHopLayers, hopVehicle } from './busHop';
-import { addTagLayer, ensureTagImages } from './tags';
+import { addTagLayer, ensureTagImages, tagWidthPx } from './tags';
+import { spreadZoom, markerBox } from './spreadZoom';
 import { dinoPal } from './dinoPal';
 import useGame from './game/useGame';
 import GameLayer from './game/GameLayer';
@@ -150,6 +151,26 @@ function App() {
     setSidebarOpen(true);
   }, [closeWelcome]);
 
+  /**
+   * The zoom to show a vehicle at so its marker and tag stand clear of close
+   * neighbors (the buses on display at LOVE Park), or null if none is close.
+   * Never less than baseZoom.
+   */
+  const spreadZoomFor = useCallback((mapInstance, busId, baseZoom) => {
+    const features = dataRef.current?.buses.features ?? [];
+    const boxOf = (f) => markerBox(f.properties.tagText ? tagWidthPx(f.properties.tagText) : null);
+    const selected = features.find((f) => f.properties.busId === busId);
+    if (!selected) return null;
+    return spreadZoom({
+      selected: { coordinates: selected.geometry.coordinates, box: boxOf(selected) },
+      others: features
+        .filter((f) => f !== selected)
+        .map((f) => ({ coordinates: f.geometry.coordinates, box: boxOf(f) })),
+      baseZoom,
+      maxZoom: mapInstance.getMaxZoom(),
+    });
+  }, []);
+
   // Festibus Spotter's marks, read by the map card when it is built: what the
   // rider holds of each vehicle (only once they have started and can see the game)
   const spotterRef = useRef(null);
@@ -160,7 +181,13 @@ function App() {
     if (held) {
       const entry = held.road ?? held.display;
       content.append(
-        spotterCardLines({ held, thumbUrl: spotter.thumbs.get(entry.id), stampLabel: spotter.stampLabel, vehicle })
+        spotterCardLines({
+          held,
+          thumbUrl: spotter.thumbs.get(entry.id),
+          stampLabel: spotter.stampLabel,
+          vehicle,
+          onOpenCard: spotter.openCard,
+        })
       );
     }
     return content;
@@ -371,8 +398,16 @@ function App() {
         // Any tap on the map closes the card that's open, like a popup would
         busPopupRef.current?.popup.remove();
         if (vehicle) {
-          showBusPopup(mapInstance, vehicle.properties.busId);
-          hopVehicle(mapInstance, vehicle.properties.busId);
+          const busId = vehicle.properties.busId;
+          const feature = showBusPopup(mapInstance, busId);
+          // In a pile of vehicles (the buses on display), zoom in until this one stands clear
+          const spread = feature && spreadZoomFor(mapInstance, busId, mapInstance.getZoom());
+          if (spread != null && spread > mapInstance.getZoom() + 0.01) {
+            mapInstance.once('moveend', () => hopVehicle(mapInstance, busId));
+            mapInstance.easeTo({ center: feature.geometry.coordinates, zoom: spread });
+          } else {
+            hopVehicle(mapInstance, busId);
+          }
           return;
         }
 
@@ -419,7 +454,7 @@ function App() {
       setMap(null);
       mapInstance.remove();
     };
-  }, [showBusPopup]);
+  }, [showBusPopup, spreadZoomFor]);
 
   // Push new data onto the map, with the rider's marks
   const spotterHoldings = game.visible && game.started ? game.holdings : null;
@@ -427,7 +462,7 @@ function App() {
   const stampLabel = game.game?.settings?.displayStampLabel ?? 'Stamp';
   useEffect(() => {
     dataRef.current = data;
-    spotterRef.current = { holdings: spotterHoldings, thumbs: spotterThumbs, stampLabel };
+    spotterRef.current = { holdings: spotterHoldings, thumbs: spotterThumbs, stampLabel, openCard };
     if (!map || !data) return;
 
     map.getSource('routes').setData(data.routes);
@@ -465,7 +500,7 @@ function App() {
       map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: FOCUS_ZOOM });
       hasInitialFit.current = true;
     }
-  }, [map, data, spotterHoldings, spotterThumbs, stampLabel, cardContent]);
+  }, [map, data, spotterHoldings, spotterThumbs, stampLabel, openCard, cardContent]);
 
   // Jump to a vehicle picked from the sidebar
   const focusVehicle = useCallback(
@@ -476,12 +511,14 @@ function App() {
 
       setSidebarOpen(false);
       map.once('moveend', () => hopVehicle(map, busId));
+      // Close neighbors (the buses on display) get a zoom that spreads them apart
+      const baseZoom = Math.max(map.getZoom(), FOCUS_ZOOM);
       map.flyTo({
         center: feature.geometry.coordinates,
-        zoom: Math.max(map.getZoom(), FOCUS_ZOOM),
+        zoom: spreadZoomFor(map, busId, baseZoom) ?? baseZoom,
       });
     },
-    [map, showBusPopup]
+    [map, showBusPopup, spreadZoomFor]
   );
 
   return (
