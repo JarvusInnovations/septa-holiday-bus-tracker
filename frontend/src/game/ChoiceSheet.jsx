@@ -13,11 +13,14 @@ import { vehicleTitle } from './text';
  * for a success; the rider's photo large to compare against; each vehicle a
  * big row. Closing without choosing asks once whether to give up the photo.
  */
-export default function ChoiceSheet({ result, file, vehicles, waiting = false, preview = false, onChoose, onGiveUp, onLater }) {
+export default function ChoiceSheet({ result, file, vehicles, holdings = null, waiting = false, preview = false, onChoose, onGiveUp, onLater }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const byId = (id) => vehicles.find((v) => v.id === id);
+  // A photo that waited may list a vehicle the rider has caught since; leave those out
+  const fresh = result.candidates.filter((c) => !holdings?.get(c.vehicleId)?.[c.kind]);
+  const candidates = fresh.length > 0 ? fresh : result.candidates;
 
   const askToClose = useCallback(() => {
     if (!busy) setConfirming(true);
@@ -86,7 +89,7 @@ export default function ChoiceSheet({ result, file, vehicles, waiting = false, p
           </div>
         ) : (
           <div className="spotter-choices spotter-nudge" role="list">
-            {result.candidates.map((candidate) => {
+            {candidates.map((candidate) => {
               const vehicle = byId(candidate.vehicleId);
               const Icon = vehicle?.type === 'trolley' ? TrolleyIcon : BusIcon;
               return (

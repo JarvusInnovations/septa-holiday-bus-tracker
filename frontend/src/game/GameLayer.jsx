@@ -304,6 +304,7 @@ export default function GameLayer({
           file={file}
           vehicles={vehicles}
           game={game.game}
+          holdings={game.holdings}
           preview={game.preview}
           onChoose={choose}
           onGiveUp={giveUp}
