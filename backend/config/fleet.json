@@ -145,6 +145,11 @@
         "bg": "#1a1a1a",
         "fg": "#f6c344",
         "border": "#d7261e"
+      },
+      "promo": {
+        "text": "Rawr! The Academy of Natural Sciences, home of my big cousins, closed its museum in September.",
+        "linkText": "Help Save the Academy",
+        "url": "https://save-the-academy.org/"
       }
     }
   ]
