@@ -48,6 +48,7 @@ test('a vehicle on a trip is in service, with its route and destination', () => 
     destination: 'Back to A',
     lastSeen: null,
     ridesFrom: null,
+    promo: null,
   });
   assert.equal(marker(data, '3019').properties.vehicleType, 'bus');
   assert.ok(data.routes.features.length > 0);
@@ -138,6 +139,15 @@ test('a vehicle says when it starts carrying riders, until that day comes', () =
 
   const after = buildModeData(fleet, reporting, Date.parse('2026-12-21T00:01:00-05:00'));
   assert.equal(byId(after, '3019').ridesFrom, null);
+});
+
+test('a promo reaches the vehicle list but not the map features', () => {
+  const promo = { text: 'Rawr!', linkText: 'Learn more', url: 'https://example.org/' };
+  const { vehicles: fleet } = parseFleet({ vehicles: [{ id: '3019', promo }, { id: '9027' }] });
+  const data = buildModeData(fleet, reportingOf(live('3019'), live('9027')), NOW);
+  assert.deepEqual(byId(data, '3019').promo, promo);
+  assert.equal(byId(data, '9027').promo, null);
+  assert.equal('promo' in marker(data, '3019').properties, false);
 });
 
 test('vehicles outside the fleet are ignored', () => {

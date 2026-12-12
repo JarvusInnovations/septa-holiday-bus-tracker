@@ -101,6 +101,8 @@ export function parseFleet(raw) {
       // Theme name tag shown beside the vehicle, in the theme's own colors
       tag: parseTag(entry.tag, id),
       ridesFrom: parseRidesFrom(entry.ridesFrom, id),
+      // A friendly plug shown with the vehicle's card, if it has one
+      promo: parsePromo(entry.promo, id),
     };
   });
 
@@ -138,6 +140,29 @@ function parseTag(tag, id) {
     }
   }
   return { text, ...colors };
+}
+
+/**
+ * A short plug for a good cause, said by a little character beside the
+ * vehicle's card: { text, linkText, url }. The link must be https.
+ */
+function parsePromo(promo, id) {
+  if (promo == null) return null;
+  const text = typeof promo?.text === 'string' ? promo.text.trim() : '';
+  const linkText = typeof promo?.linkText === 'string' ? promo.linkText.trim() : '';
+  if (!text || text.length > 160 || !linkText || linkText.length > 40) {
+    throw new Error(`fleet vehicle ${id} has a promo without text (up to 160 characters) and linkText (up to 40)`);
+  }
+  let url;
+  try {
+    url = new URL(promo.url);
+  } catch {
+    url = null;
+  }
+  if (!url || url.protocol !== 'https:') {
+    throw new Error(`fleet vehicle ${id} has a promo with an invalid url "${promo.url}" (use an https:// link)`);
+  }
+  return { text, linkText, url: url.href };
 }
 
 /** The notice text to show right now, if one is set and currently in effect. */

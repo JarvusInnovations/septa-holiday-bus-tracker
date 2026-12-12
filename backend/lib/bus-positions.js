@@ -92,14 +92,14 @@ function pickTestFleet(reporting) {
   ];
   const themed = getFleet()
     .vehicles.filter((v) => v.tag)
-    .map((v) => ({ name: v.name, color: v.color, tag: v.tag }));
+    .map((v) => ({ name: v.name, color: v.color, tag: v.tag, promo: v.promo }));
   testFleet = ids.map((id, index) => ({
     id,
     type: guessVehicleType(id),
     district: null,
     color: VEHICLE_COLORS[index % VEHICLE_COLORS.length],
-    // Borrow the real fleet's themes (colors and name tag) so they can be previewed in test mode
-    ...(themed.length ? themed[index % themed.length] : { name: null, tag: null }),
+    // Borrow the real fleet's themes (colors, name tag and promo) so they can be previewed in test mode
+    ...(themed.length ? themed[index % themed.length] : { name: null, tag: null, promo: null }),
   }));
   console.log(`[Test mode] Selected ${ids.length} test vehicles: ${ids.join(', ')}`);
 }
@@ -168,6 +168,7 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
       destination: record.status === 'in_service' ? trip?.headsign || null : null,
       lastSeen: record.status === 'last_seen' ? formatClock(record.seenAtMs) : null,
       ridesFrom: upcoming(record.entry.ridesFrom),
+      promo: record.entry.promo ?? null,
     };
   });
 
@@ -175,8 +176,8 @@ export function buildModeData(fleet, reporting, nowMs, memory = new Map()) {
   records.forEach((record, index) => {
     if (record.status === 'not_reporting') return;
 
-    // The tag's colors live on the vehicle list; the map only needs its text
-    const { id, tag, ...properties } = vehicles[index];
+    // The tag's colors and the promo live on the vehicle list; the map only needs the tag's text
+    const { id, tag, promo, ...properties } = vehicles[index];
     features.push({
       type: 'Feature',
       geometry: {
