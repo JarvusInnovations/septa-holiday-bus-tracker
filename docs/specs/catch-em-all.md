@@ -138,12 +138,18 @@ A vehicle with a `ridesFrom` date is not carrying riders yet. A photo matched to
 
 ### Display positions
 
-A bus on display may be switched off, or may report a position some way from where it actually stands. A vehicle in `fleet.json` can carry a display position: the exact spot it is parked, and the dates it is there. While that position is active:
+A bus on display may be switched off, or may report a position some way from where it actually stands. A vehicle in `fleet.json` can carry a display position: the exact spot it is parked, and the dates it is there.
 
-- The map shows the vehicle there, as parked, unless it is on a trip.
-- The catch check uses that position as the vehicle's location for the whole window, whether or not the vehicle is reporting.
+A vehicle snaps to its display position only when both hold:
 
-Outside its dates, or with no display position, nothing changes. Adding one is a change to `fleet.json` only.
+- the time is inside the display's dates (`from` and `until`, Philadelphia days, both included), and
+- the vehicle's latest reported position is within a radius of the display position (a setting, 300 meters by default), or the vehicle is not reporting a current position at all.
+
+A bus inside the dates but reporting from farther away (driving in, driving home, moved elsewhere) is shown and checked at its real reported position. Outside the dates nothing snaps, however close the bus is.
+
+While a vehicle is snapped, the map shows it at its display position, as parked. The catch check follows the same rule, evaluated at the photo's time: when the rule held then, the display position is the vehicle's location for the whole window; otherwise its real track is used.
+
+With no display position nothing changes. Adding one is a change to `fleet.json` only.
 
 ### What the check can't do
 
@@ -258,7 +264,7 @@ A vehicle's display position is set on the vehicle:
 { "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
 ```
 
-`from` and `until` are Philadelphia dates and include both days.
+`from` and `until` are Philadelphia dates and include both days; either can be left out. `radius` (meters, default 300) is how close a reporting vehicle must be to snap.
 
 With no `game` block, the game is off and the tracker behaves as it does today. With `startsAt` set to `null` the game is off too, but the tracker already records position history, so that the first catches can be checked. A person sets `startsAt` when version 1 is deployed. The other numbers in [Checking a catch](#checking-a-catch) are settings with defaults, and can be set in the same block.
 
