@@ -3,6 +3,8 @@
 // always has. Every number the catch check uses is a setting with a default
 // here, so it can be tuned once real catches come in.
 
+export const DEFAULT_STAMP_LABEL = 'Met at LOVE Park';
+
 export const GAME_DEFAULTS = {
   // A vehicle within this distance of the rider, over the window, is a match
   catchRadiusMeters: 150,
@@ -34,6 +36,8 @@ export const GAME_DEFAULTS = {
   updatesPerAddress: 120,
   // New players per network address, per hour
   startsPerAddress: 20,
+  // Reads (the collection and photos) per network address, per 10 minutes
+  readsPerAddress: 600,
 };
 
 function parseTime(value, name, { optional = false } = {}) {
@@ -66,6 +70,13 @@ export function parseGame(raw) {
     endsAt: parseTime(raw.endsAt, 'endsAt'),
     uploadsEndAt: parseTime(raw.uploadsEndAt, 'uploadsEndAt'),
   };
+
+  // The mark a display stamp puts on a vehicle's row and card
+  const label = raw.displayStampLabel ?? DEFAULT_STAMP_LABEL;
+  if (typeof label !== 'string' || !label.trim() || label.length > 40) {
+    throw new Error('game displayStampLabel must be text of up to 40 characters');
+  }
+  game.displayStampLabel = label.trim();
 
   for (const [key, fallback] of Object.entries(GAME_DEFAULTS)) {
     const value = raw[key] ?? fallback;

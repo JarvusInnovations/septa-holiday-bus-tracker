@@ -28,6 +28,7 @@ const newPlayer = (tokenHash = 'h1', extra = {}) =>
 const catchOf = (playerId, vehicleId, extra = {}) => ({
   playerId,
   vehicleId,
+  kind: 'road',
   takenAt: T,
   submittedAt: T,
   latitude: 39.95,
@@ -55,13 +56,15 @@ test('a player is found by the hash of their token', () => {
   assert.equal(store.player(player.id).email, 'new@example.com');
 });
 
-test('the database allows one catch per vehicle per player', () => {
+test('the database allows one road catch and one display stamp per vehicle per player', () => {
   const a = newPlayer('a');
   const b = newPlayer('b');
-  assert.ok(store.addCatch(catchOf(a.id, '9027')));
-  assert.equal(store.addCatch(catchOf(a.id, '9027')), null);
-  assert.ok(store.addCatch(catchOf(b.id, '9027')));
-  assert.deepEqual([...store.caughtVehicleIds(a.id)], ['9027']);
+  assert.ok(store.addCatch(catchOf(a.id, '3230')));
+  assert.equal(store.addCatch(catchOf(a.id, '3230')), null);
+  assert.ok(store.addCatch(catchOf(a.id, '3230', { kind: 'display' })));
+  assert.equal(store.addCatch(catchOf(a.id, '3230', { kind: 'display' })), null);
+  assert.ok(store.addCatch(catchOf(b.id, '3230')));
+  assert.deepEqual([...store.caughtKeys(a.id)].sort(), ['3230:display', '3230:road']);
 });
 
 test('a catch waiting for a choice is settled once, and never into a duplicate', () => {
@@ -70,15 +73,16 @@ test('a catch waiting for a choice is settled once, and never into a duplicate',
   const first = store.addCatch(catchOf(player.id, null, { candidates }));
   const second = store.addCatch(catchOf(player.id, null, { candidates }));
   assert.deepEqual(store.catch(first.id).candidates, candidates);
-  assert.equal(store.caughtVehicleIds(player.id).size, 0);
+  assert.equal(store.caughtKeys(player.id).size, 0);
 
-  assert.equal(store.settleCatch(first.id, { vehicleId: '9027', distanceM: 30 }), true);
+  assert.equal(store.settleCatch(first.id, { vehicleId: '9027', kind: 'road', distanceM: 30 }), true);
   assert.equal(store.catch(first.id).vehicleId, '9027');
+  assert.equal(store.catch(first.id).kind, 'road');
   assert.equal(store.catch(first.id).candidates, null);
-  assert.equal(store.settleCatch(second.id, { vehicleId: '9027', distanceM: 30 }), false);
+  assert.equal(store.settleCatch(second.id, { vehicleId: '9027', kind: 'road', distanceM: 30 }), false);
 });
 
-test('the standings count only players with an email, and only catches by the last catch day', () => {
+test('the standings count only players with an email, and only road catches by the last catch day', () => {
   const withEmail = newPlayer('a', { email: 'a@example.com' });
   const without = newPlayer('b');
   const lateOnly = newPlayer('c', { email: 'c@example.com' });
@@ -86,6 +90,7 @@ test('the standings count only players with an email, and only catches by the la
   store.addCatch(catchOf(withEmail.id, '9000'));
   store.addCatch(catchOf(withEmail.id, '3230', { takenAt: T + 30 * 24 * 3600 * 1000 }));
   store.addCatch(catchOf(withEmail.id, null, { candidates: [] }));
+  store.addCatch(catchOf(withEmail.id, '3252', { kind: 'display' }));
   store.addCatch(catchOf(without.id, '9027'));
   store.addCatch(catchOf(lateOnly.id, '9027', { takenAt: T + 30 * 24 * 3600 * 1000 }));
 

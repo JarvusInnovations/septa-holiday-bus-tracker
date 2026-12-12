@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkCatch,
+  catchKind,
   catchLocation,
   closestApproach,
   distanceMeters,
   distanceToSegmentMeters,
 } from '../lib/catch-check.js';
 import { parseGame } from '../lib/game-config.js';
+import { parseFleet } from '../lib/fleet.js';
 
 // A rider standing at City Hall. Offsets are in metres east and north of it.
 const HERE = { latitude: 39.9526, longitude: -75.1652 };
@@ -45,14 +47,16 @@ const rider = (east = 0, north = 0, extra = {}) => ({
   ...extra,
 });
 
-function check({ location = rider(), nowMs = T + 30 * SEC, tracks = {}, caught = [], game = GAME } = {}) {
+const FLEET = parseFleet({ vehicles: [{ id: '9027' }, { id: '9000' }, { id: '3230' }] }).vehicles;
+
+function check({ location = rider(), nowMs = T + 30 * SEC, tracks = {}, caught = [], game = GAME, vehicles = FLEET } = {}) {
   return checkCatch({
     location,
     nowMs,
     game,
-    vehicleIds: ['9027', '9000', '3230'],
+    vehicles,
     tracks: new Map(Object.entries(tracks)),
-    caught: new Set(caught),
+    caught: new Set(caught.map((c) => (c.includes(':') ? c : `${c}:road`))),
   });
 }
 
@@ -69,12 +73,12 @@ test('distances are right to within a metre at this scale', () => {
 
 test('a vehicle parked next to the rider and still reporting is caught', () => {
   const result = check({ tracks: { 9027: [stay(40, 0, T - HOUR, T + 20 * SEC, { onTrip: false })] } });
-  assert.deepEqual(result, { result: 'caught', vehicleId: '9027', distanceM: 40, routeId: null });
+  assert.deepEqual(result, { result: 'caught', vehicleId: '9027', kind: 'road', distanceM: 40, routeId: null });
 });
 
 test('a vehicle on a trip is caught with its route', () => {
   const result = check({ tracks: { 9000: [stay(100, 0, T - 30 * SEC, T)] } });
-  assert.deepEqual(result, { result: 'caught', vehicleId: '9000', distanceM: 100, routeId: '47' });
+  assert.deepEqual(result, { result: 'caught', vehicleId: '9000', kind: 'road', distanceM: 100, routeId: '47' });
 });
 
 test('the radius is 150 m, measured inclusively', () => {
@@ -161,8 +165,8 @@ test('two vehicles side by side: the rider chooses, nearest first', () => {
   assert.deepEqual(check({ tracks }), {
     result: 'choose',
     candidates: [
-      { vehicleId: '9000', distanceM: 30, routeId: '47' },
-      { vehicleId: '9027', distanceM: 60, routeId: '47' },
+      { vehicleId: '9000', kind: 'road', distanceM: 30, routeId: '47' },
+      { vehicleId: '9027', kind: 'road', distanceM: 60, routeId: '47' },
     ],
   });
 });
@@ -172,15 +176,16 @@ test('vehicles already caught are left out of the choice', () => {
   assert.deepEqual(check({ tracks, caught: ['9000'] }), {
     result: 'caught',
     vehicleId: '9027',
+    kind: 'road',
     distanceM: 60,
     routeId: '47',
   });
-  assert.deepEqual(check({ tracks, caught: ['9000', '9027'] }), { result: 'already_caught', vehicleId: '9000' });
+  assert.deepEqual(check({ tracks, caught: ['9000', '9027'] }), { result: 'already_caught', vehicleId: '9000', kind: 'road' });
 });
 
 test('one catch per vehicle per player', () => {
   const tracks = { 9027: [stay(10, 0, T - MIN, T)] };
-  assert.deepEqual(check({ tracks, caught: ['9027'] }), { result: 'already_caught', vehicleId: '9027' });
+  assert.deepEqual(check({ tracks, caught: ['9027'] }), { result: 'already_caught', vehicleId: '9027', kind: 'road' });
   assert.equal(check({ tracks, caught: ['9000'] }).result, 'caught');
 });
 
@@ -271,4 +276,81 @@ test('the closest approach knows the route of a vehicle on a trip, and none when
   assert.equal(onTrip.routeId, '47');
   assert.equal(closestApproach([stay(30, 40, T, T, { onTrip: false })], HERE, T - MIN, T + MIN, settings).routeId, null);
   assert.equal(closestApproach([], HERE, T - MIN, T + MIN, settings), null);
+});
+
+// Display stamps and display positions. T is December 22; the display tests
+// run on December 12, while the buses stand at LOVE Park.
+const D = Date.parse('2026-12-12T14:00:00-05:00');
+const LOVE = at(0, 100);
+const DISPLAY_FLEET = parseFleet({
+  vehicles: [
+    { id: '9027' },
+    {
+      id: '3230',
+      ridesFrom: '2026-12-21',
+      display: { lat: LOVE.latitude, lon: LOVE.longitude, from: '2026-12-12', until: '2026-12-13' },
+    },
+  ],
+}).vehicles;
+const DISPLAY_GAME = { ...GAME, startsAt: Date.parse('2026-12-12T10:00:00-05:00') };
+const checkDisplay = (tracks, takenAt = D, caught = []) =>
+  checkCatch({
+    location: rider(0, 0, { takenAtMs: takenAt }),
+    nowMs: takenAt + 30 * SEC,
+    game: DISPLAY_GAME,
+    vehicles: DISPLAY_FLEET,
+    tracks: new Map(Object.entries(tracks)),
+    caught: new Set(caught),
+  });
+
+test('a photo of a vehicle before its ridesFrom date is a display stamp; from that date, a road catch', () => {
+  const bus = DISPLAY_FLEET[1];
+  assert.equal(catchKind(bus, Date.parse('2026-12-20T23:59:00-05:00')), 'display');
+  assert.equal(catchKind(bus, Date.parse('2026-12-21T00:00:00-05:00')), 'road');
+  // The trolleys are in service already: road catches from the start
+  assert.equal(catchKind(DISPLAY_FLEET[0], D), 'road');
+
+  // A bus parked on December 15, away from its display, reporting: a stamp
+  const parked = { 3230: [stay(20, 0, Date.parse('2026-12-15T13:00:00-05:00'), Date.parse('2026-12-15T15:00:00-05:00'), { onTrip: false })] };
+  const dec15 = Date.parse('2026-12-15T14:00:00-05:00');
+  assert.deepEqual(checkDisplay(parked, dec15), { result: 'caught', vehicleId: '3230', kind: 'display', distanceM: 20, routeId: null });
+});
+
+test('a rider can hold a display stamp and a road catch for one vehicle, one of each', () => {
+  const near = (t) => ({ 3230: [stay(20, 0, t - HOUR, t + MIN, { onTrip: false })] });
+  const dec15 = Date.parse('2026-12-15T14:00:00-05:00');
+  assert.deepEqual(checkDisplay(near(dec15), dec15, ['3230:display']), { result: 'already_caught', vehicleId: '3230', kind: 'display' });
+  // On the road after December 21, holding only the stamp
+  assert.equal(checkDisplay(near(T), T, ['3230:display']).kind, 'road');
+  assert.equal(checkDisplay(near(T), T, ['3230:display']).result, 'caught');
+  assert.equal(checkDisplay(near(T), T, ['3230:display', '3230:road']).result, 'already_caught');
+});
+
+test('in the display window and reporting near the display position: checked at the display position', () => {
+  // Reporting 150 m south of the rider, 250 m from its display spot (inside the 300 m radius)
+  const tracks = { 3230: [stay(0, -150, D - HOUR, D + MIN, { onTrip: false })] };
+  assert.deepEqual(checkDisplay(tracks), { result: 'caught', vehicleId: '3230', kind: 'display', distanceM: 100, routeId: null });
+});
+
+test('in the display window but reporting from far away: checked on its real track', () => {
+  // Driving in, 2 km away: not snapped, so not caught from LOVE Park
+  const tracks = { 3230: [stay(2000, 0, D - MIN, D + MIN)] };
+  assert.deepEqual(checkDisplay(tracks), { result: 'none', nearest: { vehicleId: '3230', distanceM: 2000 }, radiusM: 150 });
+});
+
+test('in the display window and silent: checked at the display position', () => {
+  // Never reported, or last reported long ago somewhere else
+  assert.equal(checkDisplay({}).result, 'caught');
+  assert.equal(checkDisplay({}).distanceM, 100);
+  const longAgo = { 3230: [stay(5000, 0, D - 10 * HOUR, D - 9 * HOUR)] };
+  assert.equal(checkDisplay(longAgo).distanceM, 100);
+});
+
+test('outside the display window nothing snaps, however close the bus is', () => {
+  const dec14 = Date.parse('2026-12-14T14:00:00-05:00');
+  // Reporting right at the display spot on December 14: checked on its real track
+  const nearSpot = { 3230: [stay(0, 100, dec14 - HOUR, dec14 + MIN, { onTrip: false })] };
+  assert.equal(checkDisplay(nearSpot, dec14).distanceM, 100);
+  // Silent on December 14: nowhere, so nothing to catch
+  assert.deepEqual(checkDisplay({}, dec14), { result: 'none', nearest: null, radiusM: 150 });
 });

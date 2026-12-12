@@ -23,6 +23,8 @@ test('a game block gets every setting, with defaults for the ones left out', () 
   assert.equal(game.windowBeforeSeconds, 180);
   assert.equal(game.windowAfterSeconds, 60);
   assert.equal(parseFleet({ vehicles: [], game: BLOCK }).game.endsAt, Date.parse(BLOCK.endsAt));
+  assert.equal(game.displayStampLabel, 'Met at LOVE Park');
+  assert.equal(parseGame({ ...BLOCK, displayStampLabel: 'Met at the depot' }).displayStampLabel, 'Met at the depot');
 });
 
 test('a null start date keeps the game off', () => {
@@ -54,4 +56,5 @@ test('bad game settings are rejected', () => {
   assert.throws(() => parseGame({ ...BLOCK, uploadsEndAt: '2026-12-30T00:00:00Z' }), /uploadsEndAt/);
   assert.throws(() => parseGame({ ...BLOCK, catchRadiusMeters: -5 }), /catchRadiusMeters/);
   assert.throws(() => parseGame({ ...BLOCK, prizes: '3' }), /prizes/);
+  assert.throws(() => parseGame({ ...BLOCK, displayStampLabel: '' }), /displayStampLabel/);
 });

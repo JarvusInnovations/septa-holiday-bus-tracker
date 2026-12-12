@@ -11,34 +11,11 @@
 // vehicle stopped reporting: it is held where it was for a short while, or,
 // when it was parked, for as long as the map shows it as last seen.
 
-const EARTH_RADIUS_M = 6371008.8;
-const RAD = Math.PI / 180;
+import { distanceMeters, distanceToSegmentMeters } from './geo.js';
+import { snapToDisplay } from './fleet.js';
+import { localDateString } from './time.js';
 
-/** Metres east and north of an origin, for short distances. */
-function toPlane(origin, point) {
-  return {
-    x: (point.longitude - origin.longitude) * RAD * Math.cos(origin.latitude * RAD) * EARTH_RADIUS_M,
-    y: (point.latitude - origin.latitude) * RAD * EARTH_RADIUS_M,
-  };
-}
-
-/** Distance in metres between two points. */
-export function distanceMeters(a, b) {
-  const { x, y } = toPlane(a, b);
-  return Math.hypot(x, y);
-}
-
-/** Distance in metres from a point to the straight line between a and b. */
-export function distanceToSegmentMeters(point, a, b) {
-  const p = { x: 0, y: 0 };
-  const pa = toPlane(point, a);
-  const pb = toPlane(point, b);
-  const dx = pb.x - pa.x;
-  const dy = pb.y - pa.y;
-  const lengthSq = dx * dx + dy * dy;
-  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - pa.x) * dx + (p.y - pa.y) * dy) / lengthSq));
-  return Math.hypot(pa.x + t * dx, pa.y + t * dy);
-}
+export { distanceMeters, distanceToSegmentMeters };
 
 function lerp(a, b, t) {
   return {
@@ -146,15 +123,38 @@ export function catchLocation(photo, browser, nowMs) {
 }
 
 /**
+ * Whether a photo of a vehicle at a moment is a road catch, which counts
+ * toward the prizes, or a display stamp: a vehicle with a ridesFrom date
+ * isn't carrying riders before that day (it's on display).
+ */
+export function catchKind(vehicle, ms) {
+  if (vehicle.ridesFrom && localDateString(ms) < vehicle.ridesFrom.replaceAll('-', '')) return 'display';
+  return 'road';
+}
+
+/**
+ * The vehicle's current reported position at a moment, from its stays, or
+ * null if it wasn't reporting then.
+ */
+export function reportedPositionAt(stays, ms, settings) {
+  let latest = null;
+  for (const stay of stays) {
+    if (stay.firstAt <= ms && (!latest || stay.firstAt >= latest.firstAt)) latest = stay;
+  }
+  if (!latest || ms - latest.lastAt > settings.reportGapSeconds * 1000) return null;
+  return latest;
+}
+
+/**
  * Check a catch.
  *
  * @param {object} input
  * @param {object|null} input.location - from catchLocation()
  * @param {number} input.nowMs
  * @param {object} input.game - parsed game settings
- * @param {string[]} input.vehicleIds - this year's fleet
+ * @param {object[]} input.vehicles - this year's fleet ({ id, ridesFrom, display })
  * @param {Map<string, object[]>} input.tracks - each vehicle's stays around the photo's time
- * @param {Set<string>} input.caught - vehicles this rider has already caught
+ * @param {Set<string>} input.caught - what this rider already holds, as "vehicleId:kind"
  * @returns {object} one of:
  *   { result: 'closed' }                       the game isn't taking catches
  *   { result: 'no_location' }                  nothing to check against
@@ -163,11 +163,12 @@ export function catchLocation(photo, browser, nowMs) {
  *   { result: 'too_late' }                     taken after the last catch day
  *   { result: 'in_future' }                    taken after now (a clock is wrong)
  *   { result: 'none', nearest, radiusM }       nothing close enough; nearest may be null
- *   { result: 'already_caught', vehicleId }    only vehicles already caught were close
- *   { result: 'caught', vehicleId, distanceM, routeId }
- *   { result: 'choose', candidates: [{ vehicleId, distanceM, routeId }] }
+ *   { result: 'already_caught', vehicleId, kind } only ones the rider already holds were close
+ *   { result: 'caught', vehicleId, kind, distanceM, routeId }
+ *   { result: 'choose', candidates: [{ vehicleId, kind, distanceM, routeId }] }
+ * kind is 'road' (counts toward the prizes) or 'display' (a display stamp).
  */
-export function checkCatch({ location, nowMs, game, vehicleIds, tracks, caught = new Set() }) {
+export function checkCatch({ location, nowMs, game, vehicles, tracks, caught = new Set() }) {
   if (!game || game.startsAt == null || nowMs < game.startsAt || nowMs > game.uploadsEndAt) {
     return { result: 'closed' };
   }
@@ -186,9 +187,22 @@ export function checkCatch({ location, nowMs, game, vehicleIds, tracks, caught =
   const toMs = at + game.windowAfterSeconds * 1000;
 
   const approaches = [];
-  for (const vehicleId of vehicleIds) {
-    const closest = closestApproach(tracks.get(vehicleId) ?? [], location, fromMs, toMs, game);
-    if (closest) approaches.push({ vehicleId, distanceM: Math.round(closest.distanceM), routeId: closest.routeId });
+  for (const vehicle of vehicles) {
+    const stays = tracks.get(vehicle.id) ?? [];
+    // On display (by the rule the map uses, at the photo's time): the display
+    // position is where the vehicle is for the whole window
+    const display = snapToDisplay(vehicle, at, reportedPositionAt(stays, at, game));
+    const closest = display
+      ? { distanceM: distanceMeters(location, display), routeId: null }
+      : closestApproach(stays, location, fromMs, toMs, game);
+    if (closest) {
+      approaches.push({
+        vehicleId: vehicle.id,
+        kind: catchKind(vehicle, at),
+        distanceM: Math.round(closest.distanceM),
+        routeId: closest.routeId,
+      });
+    }
   }
   approaches.sort((a, b) => a.distanceM - b.distanceM);
 
@@ -198,8 +212,8 @@ export function checkCatch({ location, nowMs, game, vehicleIds, tracks, caught =
     return { result: 'none', nearest, radiusM: game.catchRadiusMeters };
   }
 
-  const fresh = matches.filter((m) => !caught.has(m.vehicleId));
-  if (fresh.length === 0) return { result: 'already_caught', vehicleId: matches[0].vehicleId };
+  const fresh = matches.filter((m) => !caught.has(`${m.vehicleId}:${m.kind}`));
+  if (fresh.length === 0) return { result: 'already_caught', vehicleId: matches[0].vehicleId, kind: matches[0].kind };
   if (fresh.length === 1) return { result: 'caught', ...fresh[0] };
   return { result: 'choose', candidates: fresh };
 }

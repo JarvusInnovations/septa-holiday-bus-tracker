@@ -6,7 +6,7 @@
 // its last report there. While a vehicle sits still, its stay's last time is
 // moved on and nothing new is stored.
 
-import { distanceMeters } from './catch-check.js';
+import { distanceMeters } from './geo.js';
 
 // Closer than this to the last stay counts as not having moved (GPS jitter)
 export const MIN_MOVE_METERS = 10;

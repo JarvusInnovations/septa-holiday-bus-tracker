@@ -28,12 +28,14 @@ const MIGRATIONS = [
     photo_permission_at INTEGER NOT NULL
   );
 
-  -- One row per accepted photo. vehicle_id is empty while the rider is
-  -- choosing among several vehicles (listed in candidates, as JSON).
+  -- One row per accepted photo. vehicle_id and kind are empty while the
+  -- rider is choosing among several vehicles (listed in candidates, as JSON).
+  -- kind is 'road' (counts toward the prizes) or 'display' (a display stamp).
   CREATE TABLE catches (
     id INTEGER PRIMARY KEY,
     player_id INTEGER NOT NULL REFERENCES players(id),
     vehicle_id TEXT,
+    kind TEXT CHECK (kind IN ('road', 'display')),
     candidates TEXT,
     taken_at INTEGER NOT NULL,
     submitted_at INTEGER NOT NULL,
@@ -45,7 +47,7 @@ const MIGRATIONS = [
     route_id TEXT,
     photo_key TEXT NOT NULL
   );
-  CREATE UNIQUE INDEX catches_one_per_vehicle ON catches (player_id, vehicle_id) WHERE vehicle_id IS NOT NULL;
+  CREATE UNIQUE INDEX catches_one_per_vehicle ON catches (player_id, vehicle_id, kind) WHERE vehicle_id IS NOT NULL;
   CREATE INDEX catches_by_player ON catches (player_id);
 
   -- Position history. A row is a stay: the vehicle reported from this spot
@@ -97,6 +99,7 @@ const toCatch = (row) =>
     id: row.id,
     playerId: row.player_id,
     vehicleId: row.vehicle_id,
+    kind: row.kind,
     candidates: row.candidates ? JSON.parse(row.candidates) : null,
     takenAt: row.taken_at,
     submittedAt: row.submitted_at,
@@ -224,12 +227,13 @@ export class GameStore {
   addCatch(entry) {
     try {
       const { lastInsertRowid } = this.sql(
-        `INSERT INTO catches (player_id, vehicle_id, candidates, taken_at, submitted_at, latitude, longitude,
+        `INSERT INTO catches (player_id, vehicle_id, kind, candidates, taken_at, submitted_at, latitude, longitude,
                               location_source, accuracy_m, distance_m, route_id, photo_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         entry.playerId,
         entry.vehicleId ?? null,
+        entry.vehicleId ? entry.kind : null,
         entry.candidates ? JSON.stringify(entry.candidates) : null,
         entry.takenAt,
         entry.submittedAt,
@@ -256,16 +260,18 @@ export class GameStore {
     return this.sql('SELECT * FROM catches WHERE player_id = ? ORDER BY taken_at, id').all(playerId).map(toCatch);
   }
 
-  caughtVehicleIds(playerId) {
-    const rows = this.sql('SELECT vehicle_id FROM catches WHERE player_id = ? AND vehicle_id IS NOT NULL').all(playerId);
-    return new Set(rows.map((row) => row.vehicle_id));
+  /** What a player holds, as "vehicleId:kind" (e.g. "3230:display"). */
+  caughtKeys(playerId) {
+    const rows = this.sql('SELECT vehicle_id, kind FROM catches WHERE player_id = ? AND vehicle_id IS NOT NULL').all(playerId);
+    return new Set(rows.map((row) => `${row.vehicle_id}:${row.kind}`));
   }
 
   /** Settle a catch the rider chose among several. Returns false if they already have that vehicle. */
-  settleCatch(id, { vehicleId, distanceM, routeId }) {
+  settleCatch(id, { vehicleId, kind, distanceM, routeId }) {
     try {
-      this.sql('UPDATE catches SET vehicle_id = ?, candidates = NULL, distance_m = ?, route_id = ? WHERE id = ?').run(
+      this.sql('UPDATE catches SET vehicle_id = ?, kind = ?, candidates = NULL, distance_m = ?, route_id = ? WHERE id = ?').run(
         vehicleId,
+        kind,
         distanceM ?? null,
         routeId ?? null,
         id
@@ -310,12 +316,12 @@ export class GameStore {
 
   // Standings
 
-  /** Players with an email address on file, and how many vehicles each caught by the last catch day. */
+  /** Players with an email address on file, and how many vehicles each caught on the road by the last catch day. */
   standingsEntries(endsAt) {
     return this.sql(
       `SELECT p.id AS player_id, COUNT(c.id) AS catches
        FROM players p
-       LEFT JOIN catches c ON c.player_id = p.id AND c.vehicle_id IS NOT NULL AND c.taken_at <= ?
+       LEFT JOIN catches c ON c.player_id = p.id AND c.vehicle_id IS NOT NULL AND c.kind = 'road' AND c.taken_at <= ?
        WHERE p.email IS NOT NULL AND p.email <> ''
        GROUP BY p.id`
     )
