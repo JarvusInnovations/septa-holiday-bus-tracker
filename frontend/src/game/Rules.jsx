@@ -150,8 +150,8 @@ export default function Rules({ settings, onClose }) {
         </p>
         <h3>When it is deleted</h3>
         <p>
-          Game data, your photos included, is deleted automatically 60 days after it is saved, so everything is gone by
-          early March 2027. Email addresses are deleted with it.
+          We delete all game data, your photos and email address included, by March 2, 2027 (60 days after the season
+          ends).
         </p>
 
         <h2>Questions</h2>
