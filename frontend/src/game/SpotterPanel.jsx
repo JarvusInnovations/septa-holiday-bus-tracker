@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import EmailForm from './EmailForm';
 import { GAME_NAME } from './text';
-import { LIBRARY_INPUT_ID } from './GameLayer';
+import { LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
 
 /**
@@ -53,7 +53,7 @@ export default function SpotterPanel({ game, onStart, onShowRules }) {
               kept in this browser.
             </p>
           ) : (
-            game.running && <EmailForm onSave={game.saveEmail} />
+            game.running && <EmailForm onSave={game.saveEmail} nudge={progress.road + progress.display > 0} />
           )}
           {game.running && (
             <label htmlFor={LIBRARY_INPUT_ID} className="spotter-button spotter-button-quiet" role="button">

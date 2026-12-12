@@ -91,9 +91,19 @@ export default function useGame(enabled = true) {
     return map;
   }, [game]);
 
+  // The token for actions, current even between a start and the next render:
+  // a photo picked straight after Start must be sent as the new player
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  const refetch = useCallback(async () => setGame(await api.fetchGame(tokenRef.current)), []);
+
   const start = useCallback(async (fields) => {
     const { token: newToken } = await api.startGame(fields);
     api.saveToken(newToken);
+    tokenRef.current = newToken;
     setToken(newToken);
     setGame(await api.fetchGame(newToken));
   }, []);
@@ -101,39 +111,49 @@ export default function useGame(enabled = true) {
   const submit = useCallback(
     async (file, positionPromise) => {
       const position = await positionPromise;
-      const result = await api.submitCatch(token, file, position);
-      setGame(await api.fetchGame(token));
+      const result = await api.submitCatch(tokenRef.current, file, position);
+      await refetch();
       return result;
     },
-    [token]
+    [refetch]
   );
 
   const choose = useCallback(
     async (catchId, vehicleId) => {
-      const result = await api.chooseVehicle(token, catchId, vehicleId);
-      setGame(await api.fetchGame(token));
+      const result = await api.chooseVehicle(tokenRef.current, catchId, vehicleId);
+      await refetch();
       return result;
     },
-    [token]
+    [refetch]
+  );
+
+  const giveUp = useCallback(
+    async (catchId) => {
+      await api.giveUpChoice(tokenRef.current, catchId);
+      await refetch();
+    },
+    [refetch]
   );
 
   const saveEmail = useCallback(
     async (email) => {
-      await api.saveEmail(token, email);
-      setGame(await api.fetchGame(token));
+      await api.saveEmail(tokenRef.current, email);
+      await refetch();
     },
-    [token]
+    [refetch]
   );
 
   const setPhotoPermission = useCallback(
     async (allowed) => {
-      await api.setPhotoPermission(token, allowed);
-      setGame(await api.fetchGame(token));
+      await api.setPhotoPermission(tokenRef.current, allowed);
+      await refetch();
     },
-    [token]
+    [refetch]
   );
 
-  const photo = useCallback((catchId) => api.fetchPhoto(token, catchId, 'full'), [token]);
+  // A catch's photo, or a waiting choice's, and their thumbnails
+  const photo = useCallback((id) => api.fetchPhoto(tokenRef.current, id, 'full'), []);
+  const thumb = useCallback((id) => api.fetchPhoto(tokenRef.current, id, 'thumb'), []);
 
   return {
     game,
@@ -147,8 +167,10 @@ export default function useGame(enabled = true) {
     start,
     submit,
     choose,
+    giveUp,
     saveEmail,
     setPhotoPermission,
     photo,
+    thumb,
   };
 }

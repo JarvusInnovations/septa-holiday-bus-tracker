@@ -15,7 +15,12 @@ function photoStep(phone) {
  * The start screen, shown on a rider's first tap on Catch: how it works, the
  * age box, the photo permission box, the optional email, and the rules.
  */
-export default function StartScreen({ onStart, onClose, onShowRules, preview = false }) {
+/**
+ * @param {object} props
+ * @param {boolean} [props.continuesToPhoto] - opened by tapping Catch: Start goes straight on into
+ *   the photo step. onStart then opens the picker itself, inside this tap, and asks for location.
+ */
+export default function StartScreen({ onStart, onClose, onShowRules, preview = false, continuesToPhoto = false }) {
   // Ticked to begin with, like the photo permission; the server still refuses a start without it
   const [adult, setAdult] = useState(true);
   const [photoPermission, setPhotoPermission] = useState(true);
@@ -30,18 +35,18 @@ export default function StartScreen({ onStart, onClose, onShowRules, preview = f
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  async function start(event) {
+  function start(event) {
     event.preventDefault();
     setState({ busy: true, error: null });
-    // Ask for location now, on this tap, so it's settled before the rider is
+    // onStart comes first and is called synchronously: when Start goes on to the
+    // photo, it opens the file picker, which browsers allow only inside the tap
+    const starting = onStart({ ageConfirmed: true, photoPermission, email: email.trim() || null });
+    // Otherwise ask for location now, so it's settled before the rider is
     // standing in front of a trolley. Playing works without it, by photo location.
-    const asking = currentPosition({ timeoutMs: 10000 });
-    try {
-      await onStart({ ageConfirmed: true, photoPermission, email: email.trim() || null });
-      await asking;
-    } catch (error) {
+    const asking = continuesToPhoto ? null : currentPosition({ timeoutMs: 10000 });
+    Promise.all([starting, asking]).catch((error) => {
       setState({ busy: false, error: error.message || "Couldn't start. Try again." });
-    }
+    });
   }
 
   return (
@@ -96,8 +101,8 @@ export default function StartScreen({ onStart, onClose, onShowRules, preview = f
         {state.error && <p className="spotter-error">{state.error}</p>}
 
         <div className="welcome-actions">
-          <button type="submit" className="welcome-primary" disabled={!adult || state.busy}>
-            {state.busy ? 'Starting…' : 'Start spotting'}
+          <button type="submit" className={adult && !state.busy ? 'welcome-primary spotter-nudge' : 'welcome-primary'} disabled={!adult || state.busy}>
+            {state.busy ? 'Starting…' : continuesToPhoto ? 'Start and take a photo' : 'Start spotting'}
           </button>
         </div>
         <button type="button" className="spotter-link" onClick={onShowRules}>

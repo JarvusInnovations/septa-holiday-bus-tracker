@@ -678,12 +678,393 @@
 
 .map-card-spotter-thumb {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid #228b22;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eee;
+  cursor: pointer;
+}
+
+.map-card-spotter-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+
+.map-card-spotter-open {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: #1b6e1b;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.map-card-spotter-open:hover,
+.map-card-spotter-open:focus-visible {
+  text-decoration: underline;
 }
 
 .map-card-spotter-lines .map-card-line + .map-card-line {
   margin-top: 3px;
+}
+
+/* "Your move": the one signal the game uses wherever the rider must act
+   before anything else happens. A ring pulses out from the element; it is
+   drawn outside the layout, so nothing moves, and it holds still for riders
+   who ask for reduced motion. Only one element on screen carries it. */
+.spotter-nudge {
+  position: relative;
+}
+
+.spotter-nudge::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #ffd21f;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  animation: spotter-nudge 2.2s ease-out infinite;
+}
+
+@keyframes spotter-nudge {
+  0% { opacity: 0.95; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotter-nudge::after {
+    animation: none;
+    opacity: 0.85;
+    transform: none;
+  }
+}
+
+.spotter-email-row.spotter-nudge,
+.spotter-choices.spotter-nudge {
+  border-radius: 12px;
+}
+
+/* A label that looks like the card's primary button (Try again) */
+.welcome-actions .spotter-action-label {
+  display: block;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The first-run pointer above the Catch button: under the vehicle cards
+   (z-index 3) and the map controls, above the map itself */
+.spotter-pointer {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  animation: spotter-pointer-bob 2.2s ease-in-out infinite;
+}
+
+@keyframes spotter-pointer-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotter-pointer {
+    animation: none;
+  }
+}
+
+.spotter-pointer-bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 250px;
+  padding: 9px 34px 9px 16px;
+  border: 2px solid #ffffff;
+  border-radius: 14px;
+  background: #fff8dc;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  color: #5a1a10;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.spotter-pointer-bubble strong {
+  font-size: 1rem;
+  color: #c41e3a;
+}
+
+.spotter-pointer-bubble span {
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.spotter-pointer-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  color: #7a5a40;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.spotter-pointer-arrow {
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 12px solid #fff8dc;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35));
+}
+
+/* The reminder for a catch waiting on a choice: within thumb reach, above Catch */
+.spotter-reminder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 6px 14px 6px 6px;
+  border: 2px solid #ffc107;
+  border-radius: 14px;
+  background: #fff3cd;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  color: #4a3800;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.spotter-reminder-thumb {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.spotter-reminder-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.spotter-reminder-text strong {
+  font-size: 0.95rem;
+  color: #7a2b00;
+}
+
+/* The choice: plain and clear, nothing festive until the catch is done */
+.spotter-choice-card {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 16px 18px 16px;
+  border: 3px solid #ffc107;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  color: #222;
+  pointer-events: auto;
+}
+
+.spotter-close-plain {
+  color: #555;
+}
+
+.spotter-not-yet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px 0;
+}
+
+.spotter-not-yet span:last-child {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #7a2b00;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.spotter-choice-card h1 {
+  margin: 4px 36px 6px 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.spotter-choice-why {
+  margin: 0 0 10px 0;
+  color: #444;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.spotter-choice-photo {
+  display: block;
+  width: 100%;
+  height: 34vh;
+  max-height: 300px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #eee;
+}
+
+.spotter-photo-waiting {
+  background: linear-gradient(90deg, #eee, #f6f6f6, #eee);
+}
+
+.spotter-choice-card .spotter-choices {
+  margin-top: 0;
+}
+
+.spotter-choice-card .spotter-choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 2px solid #e3e3e3;
+  border-left: 8px solid var(--vehicle-color, #888888);
+  background: #fafafa;
+}
+
+.spotter-choice-card .spotter-choice:hover,
+.spotter-choice-card .spotter-choice:focus-visible {
+  border-color: #228b22;
+  border-left-color: var(--vehicle-color, #888888);
+  background: #f3f9f3;
+}
+
+.spotter-choice-icon {
+  flex-shrink: 0;
+}
+
+.spotter-choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.spotter-choice-go {
+  flex-shrink: 0;
+  color: #1b6e1b;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.spotter-giveup {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff8e6;
+}
+
+.spotter-giveup h2 {
+  margin: 0 0 4px 0;
+  font-size: 1.1rem;
+}
+
+.spotter-giveup p {
+  margin: 0 0 10px 0;
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.spotter-giveup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.spotter-giveup-actions .spotter-button {
+  margin-top: 0;
+}
+
+/* Cards, with previous and next */
+.spotter-card-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 470px;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.spotter-card-stage .spotter-catch-card {
+  flex: 1;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.spotter-card-step {
+  flex-shrink: 0;
+  width: 36px;
+  height: 56px;
+  border: 2px solid #ffffff;
+  border-radius: 10px;
+  background: rgba(30, 10, 12, 0.7);
+  color: #ffffff;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.spotter-card-step:hover,
+.spotter-card-step:focus-visible {
+  background: rgba(30, 10, 12, 0.9);
+}
+
+.spotter-card-position {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px 0;
+  color: #777;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.spotter-silhouette {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #3a3a44 0%, #23232b 100%);
+}
+
+.spotter-card-note-plain {
+  background: #f1f1f1;
+  color: #555;
 }
