@@ -39,6 +39,44 @@ const lastSeen = new Map();
 // Test vehicles, picked at random from whatever is currently in service
 let testFleet = [];
 
+// Called with the fleet's reports after each poll (the game's position history)
+let fleetPositionListener = null;
+
+/**
+ * Hear about every poll's fleet positions: { vehicleId, at, latitude,
+ * longitude, onTrip, routeId } for each fleet vehicle in the feed.
+ */
+export function setFleetPositionListener(listener) {
+  fleetPositionListener = listener;
+}
+
+/**
+ * Seed the last-seen positions, e.g. from the game's position history after
+ * a restart. Positions the tracker already holds are kept.
+ */
+export function rememberLastSeen(entries) {
+  for (const { vehicleId, latitude, longitude, seenAtMs } of entries) {
+    if (!lastSeen.has(vehicleId)) lastSeen.set(vehicleId, { latitude, longitude, seenAtMs });
+  }
+}
+
+function fleetReports(fleet, reporting, nowMs) {
+  const reports = [];
+  for (const entry of fleet) {
+    const live = reporting.get(entry.id);
+    if (!live) continue;
+    reports.push({
+      vehicleId: entry.id,
+      at: live.timestamp ? live.timestamp * 1000 : nowMs,
+      latitude: live.latitude,
+      longitude: live.longitude,
+      onTrip: Boolean(live.tripId),
+      routeId: live.routeId ? getRouteName(live.routeId) : null,
+    });
+  }
+  return reports;
+}
+
 function hasPosition(position) {
   return (
     position != null &&
@@ -230,6 +268,15 @@ async function fetchVehiclePositions() {
   // Atomic update: replace both modes together
   currentData = { holiday, test };
   lastSuccessMs = nowMs;
+
+  if (fleetPositionListener) {
+    // A problem recording history must never stop the map updating
+    try {
+      fleetPositionListener(fleetReports(getFleet().vehicles, reporting, nowMs));
+    } catch (error) {
+      console.error('Error recording position history:', error.message);
+    }
+  }
 }
 
 let consecutiveFailures = 0;
