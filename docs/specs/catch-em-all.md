@@ -12,10 +12,11 @@ Settled on December 12, 2026. SEPTA approved the game as described to it and set
 4. **Dates.** As in [Season calendar](#season-calendar). The game opens when version 1 is deployed; `startsAt` is set then.
 5. **Photo permission box.** Kept as specified, ticked to begin with, since SEPTA approved the game with it.
 6. **Display catches are stamps.** A vehicle has a `ridesFrom` date in `fleet.json`. A photo that matches a vehicle before that date is a **display stamp**: it goes through the same flow and the same location check as a catch, puts a "Met at LOVE Park" mark on the vehicle's row and card and reveals the card, and does not count toward the prizes. From its `ridesFrom` date the same vehicle can be caught on the road, and that catch counts. A rider can hold both for one vehicle. There is no separate stamp screen, endpoint or self-declared stamp: no photo is accepted without a location match.
-7. **Storage.** SQLite and the photos both live on one persistent volume. There is no object storage bucket in version 1. Photos are stored resized, with their location data stripped, under the volume's photo directory.
+7. **Storage is a bucket; the pod is stateless.** Everything the game keeps lives as objects in one private Google Cloud Storage bucket. There is no database and no volume. At runtime the server only ever reads and writes one player's objects; anything across players (standings, analysis) is done after the fact by listing the bucket.
 8. **Email.** A rider can leave an email address, and it is what makes them eligible to win. Version 1 sends no email: the address is stored, and the restore link (`/api/game/save` sending mail, `/api/game/restore/:token`) waits for a mail sender to be chosen. Until then a collection lives in the browser that started it, and the app says so where it asks for the address.
-9. **Winners.** The standings are worked out by a command a person runs after entries close, which prints the fixed order. A person on the tracker team reviews the winners' photos and emails the winners by hand. No winner email is sent by the server, and the `standings` table holds only the fixed order.
+9. **Winners.** The standings are worked out by a command a person runs after entries close, which prints the fixed order. A person on the tracker team reviews the winners' photos and emails the winners by hand. No winner email is sent by the server, and the standings object holds only the fixed order.
 10. **Cards.** Version 1 has the capture sheet in the vehicle list and a simple card (the rider's photo, the vehicle's theme and district, when and where). Frames, shine and badges come later.
+11. **Two switches: the game is on, and the game is public.** The backend game is on when the `game` block is configured, storage is configured and the time is inside its dates. `startsAt` is set to December 12, 2026, so the deployed backend accepts catches as soon as the bucket is wired. The game is **public** only when the server's `GAME_PUBLIC` environment variable is `1` or `true`; `GET /api/game` reports it. While the game is on but not public, the page shows no trace of it (no Catch button, no marks in the list, no rules link) unless it was opened with `?spotter=preview`, which the browser remembers for the visit. With it the whole game works as it will for everyone, against production data, with a small "Preview" tag in the game's own screens. When the game is public, everyone sees it and the parameter does nothing. The preview flag is a switch on what the page shows, not a security boundary: the API is not gated by it, and catches made in preview are real catches in the bucket. Launching for everyone is setting `GAME_PUBLIC` and restarting.
 
 ## Summary
 
@@ -210,29 +211,36 @@ Photos are not shown to other riders in version 1. The rider who took a photo se
 
 ### Storage
 
-The tracker is stateless today: one pod, everything in memory. The game needs data that survives restarts. Everything it keeps lives on one persistent volume:
+The tracker is stateless today: one pod, everything in memory. The game needs data that survives restarts, and keeps it as objects in one private Google Cloud Storage bucket. The pod stays stateless: no database and no volume.
 
-- **Database:** SQLite, in a file on the volume. One pod and a few thousand players don't need a database server.
-- **Photos:** files in the volume's photo directory. The server reads the photo's location and time first, then stores a copy with that data stripped. Photos are resized to about 1600 pixels on the long side, on the server, because resizing in the browser throws the photo's location away. A small thumbnail is stored beside each photo for the vehicle list.
+The object names are the schema. Bodies are JSON unless noted.
 
-The same volume also solves [#8](https://github.com/JarvusInnovations/septa-holiday-bus-tracker/issues/8) (last-seen positions are lost on restart) while the game is configured: on start, the tracker reads each vehicle's last position back from the position history.
-
-Tables:
-
-| Table | Holds |
+| Object | Holds |
 | --- | --- |
-| `players` | id, hashed token, created time, age confirmed, email (optional) and when it was given, photo permission and when it last changed |
-| `catches` | player, vehicle (empty while the rider is choosing), kind (road catch or display stamp), the vehicles to choose from, time, location and where it came from (photo or browser), accuracy, distance to vehicle, the vehicle's route, photo key |
-| `positions` | vehicle, first and last time it reported at this spot, latitude, longitude, whether it was on a trip, route |
-| `standings` | player, catches counted, place in the fixed order, the random draw that set its place within a tie, when the order was fixed |
+| `players/{playerKey}.json` | One player: created time, the 18-or-older confirmation, photo permission and when it last changed, optional email and when it was saved. `playerKey` is the SHA-256 hex of the player's secret token, so a request's token finds its player with one read, and the token itself is never stored. |
+| `catches/{playerKey}/{vehicleId}-{kind}.json` | One catch. `kind` is `road` or `display`. Holds the time, the location and where it came from (photo or browser), accuracy, distance to the vehicle, the vehicle's route, and the photo object names. Written create-only (`ifGenerationMatch: 0`), which is what enforces one catch per player, vehicle and kind, with no read-then-write race. A player's collection is a list of `catches/{playerKey}/`. |
+| `photos/{playerKey}/{vehicleId}-{kind}.jpg` and `-thumb.jpg` | The catch's photo, resized to about 1600 pixels on the long side, and a small thumbnail for the vehicle list, both with all metadata stripped. A photo is stored only for an accepted catch. The catch object is written first, so of two racing requests only the winner's photo is written. |
+| `pending/{playerKey}/{id}.json`, with `{id}.jpg` and `{id}-thumb.jpg` | A catch waiting on the rider's choice between several vehicles, with its photo. Choosing writes the catch (create-only, as above), copies the photo under `photos/`, and deletes the pending objects; if the rider already holds the chosen vehicle, the pending objects are deleted too. A choice never made stays until the bucket's 60-day rule removes it. |
+| `positions/{vehicleId}/{YYYY-MM-DD}T{HH}.jsonl` | Position history: one object per vehicle per UTC hour, one stay per line (first and last time the vehicle reported from a spot, latitude, longitude, whether it was on a trip, route), filed under the hour the stay began. |
+| `standings/order.json` | The fixed order, written once, create-only, by the standings command. |
 
-A player can have only one road catch and one display stamp per vehicle; the database enforces this.
+The server reads the photo's location and time first, then stores a copy with that data stripped. Resizing happens on the server, because resizing in the browser throws the photo's location away.
+
+**Position history** lives in memory, which is the primary copy. The server writes the hours that changed to the bucket about once a minute (rewriting the whole hour object) and on shutdown. On startup it reads back the recent hours, enough for the catch window and the 18-hour last-seen rule, plus each vehicle's latest stay; it reads an older hour when a library photo's time needs it. **A crash can lose up to a minute of history.** That is accepted: a catch in that minute is checked against the positions on either side of the gap.
+
+Reading the history back on startup also solves [#8](https://github.com/JarvusInnovations/septa-holiday-bus-tracker/issues/8) (last-seen positions are lost on restart) while the game is configured.
+
+**Standings** are worked out after the fact by listing `players/` and `catches/`. Nothing at runtime looks across players. Removing a catch after review deletes its catch object and photos, records the removal in the order object, and rewrites the order with the same random draws, so a tie is never reshuffled.
+
+Rate limits are kept in memory.
+
+The server finds its storage from the environment: `GAME_BUCKET` names the bucket, with credentials from Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS` pointing at a mounted key file). For local development and tests, `GAME_DATA_DIR` names a local directory that mirrors the object names, with create-only writes done by an exclusive file create. With a game block and neither variable set, the server stops at startup with a message saying so.
 
 ### API
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/game` | Game status and settings, and the caller's collection and progress |
+| `GET /api/game` | Game status, whether it is public, settings, and the caller's collection and progress |
 | `POST /api/game/start` | Record the age confirmation, the photo permission and an optional email, and create the player |
 | `POST /api/game/catches` | Submit a photo with the browser location and accuracy if any. Answers with the catch, with a short list to choose from when more than one vehicle matched, or with the distance to the nearest |
 | `POST /api/game/catches/:id/choose` | Settle a catch that matched more than one vehicle |
@@ -248,7 +256,7 @@ The game is switched on in `backend/config/fleet.json`, next to the fleet:
 
 ```json
 "game": {
-  "startsAt": null,
+  "startsAt": "2026-12-12T00:00:00-05:00",
   "endsAt": "2026-12-31T23:59:59-05:00",
   "uploadsEndAt": "2027-01-03T23:59:59-05:00",
   "catchRadiusMeters": 150,
@@ -266,16 +274,17 @@ A vehicle's display position is set on the vehicle:
 
 `from` and `until` are Philadelphia dates and include both days; either can be left out. `radius` (meters, default 300) is how close a reporting vehicle must be to snap.
 
-With no `game` block, the game is off and the tracker behaves as it does today. With `startsAt` set to `null` the game is off too, but the tracker already records position history, so that the first catches can be checked. A person sets `startsAt` when version 1 is deployed. The other numbers in [Checking a catch](#checking-a-catch) are settings with defaults, and can be set in the same block.
+With no `game` block, the game is off and the tracker behaves as it does today. With `startsAt` set to `null` the game is off too, but the tracker already records position history, so that the first catches can be checked. Whether riders see the game is the separate `GAME_PUBLIC` switch (decision 11). The other numbers in [Checking a catch](#checking-a-catch) are settings with defaults, and can be set in the same block.
 
 ### New pieces of code
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Position history | `backend/lib/position-history.js` | Records each poll's Festibus positions for the season |
+| Position history | `backend/lib/position-history.js` | Records each poll's Festibus positions in memory, and keeps hourly objects in step |
 | Photo data | `backend/lib/photo-meta.js` | Reads a photo's location and time, and strips them from the stored copy |
 | Catch check | `backend/lib/catch-check.js` | The rules in [Checking a catch](#checking-a-catch), as a pure function with unit tests |
-| Game store | `backend/lib/game-store.js` | SQLite access for players, catches, positions and standings |
+| Storage | `backend/lib/storage/` | One small interface (get, put, put-if-absent, list by prefix, delete, read stream) with a bucket backend and a local-directory backend |
+| Game store | `backend/lib/game-store.js` | Players, catches, pending choices, photos and the standings order, as objects |
 | Standings | `backend/lib/standings.js` | Ranks riders and fixes the order within ties. A pure function with unit tests |
 | Standings command | `backend/bin/standings.js` | Run by a person after entries close: writes the fixed order once and prints it |
 | Game routes | `backend/routes/game.js` | The API above |
@@ -287,8 +296,10 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 
 ### Deployment changes
 
-- A persistent volume for the SQLite file and the photos, mounted into the pod.
-- The pod stays at one replica. SQLite on a volume doesn't support more.
+- A private Google Cloud Storage bucket, with a rule that deletes each object 60 days after it was last written.
+- A key for a service account that can read and write the bucket, as a secret mounted into the pod; `GAME_BUCKET` and `GOOGLE_APPLICATION_CREDENTIALS` in the pod's environment.
+- `GAME_PUBLIC` in the pod's environment, off at first. Setting it and restarting launches the game for everyone.
+- The pod stays at one replica: the position history is kept by one server, which rewrites whole hour objects.
 
 ## Privacy
 
@@ -298,7 +309,7 @@ The catch check is the part most likely to be wrong, and it is easy to test with
 - Photos are not shown to other riders, and their embedded location data is removed from the stored copy. The tracker team has access to them and uses it to check winners.
 - SEPTA may use a rider's photos only with that rider's permission, given by a tick box that is on by default and can be unticked at the start or later. Photos handed to SEPTA carry nothing that identifies the rider. Withdrawing stops future hand-overs; it cannot recall a photo SEPTA has already used, and the box's wording must say so.
 - Email addresses are used only to reach winners, and later to restore a collection. The start screen says so.
-- Contact details are deleted when the season's prizes are settled. All other game data is deleted a set time after the season ends (proposed: 60 days), apart from anonymous totals.
+- Game data, photos included, is deleted automatically 60 days after it is saved, by a rule on the bucket, so everything is gone by early March 2027. Email addresses are deleted with it.
 - The rules and the privacy notice are one short page in the app, written by the tracker team.
 
 ## Phases
@@ -316,4 +327,3 @@ For SEPTA:
 For us:
 
 1. Which mail sender carries the restore link, and who pays for it?
-2. How long after the season is game data kept? 60 days is proposed.
