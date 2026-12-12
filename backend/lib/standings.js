@@ -1,3 +1,5 @@
+import { getJson } from './storage/index.js';
+
 // The standings for Festibus Spotter's prizes: riders ranked by how many
 // different vehicles they caught on the road, in a random order within each
 // tie. Pure functions; the standings command (bin/standings.js) supplies the
@@ -43,4 +45,25 @@ export function describeCut(order, prizes) {
  */
 export function countedCatches(catches, endsAt) {
   return catches.filter((c) => c && c.kind === 'road' && !c.test && c.takenAt <= endsAt).length;
+}
+
+/**
+ * Each player's counted catches, read from storage (catches/{playerKey}/...).
+ * For the standings command, which is the one place that looks across players.
+ *
+ * @returns {Promise<Map<string, number>>}
+ */
+export async function tallyCatches(storage, playerKeys, endsAt) {
+  const counts = new Map(playerKeys.map((key) => [key, 0]));
+  const names = (await storage.list('catches/')).filter((name) => name.endsWith('-road.json'));
+  await Promise.all(
+    names.map(async (name) => {
+      const key = name.split('/')[1];
+      if (!counts.has(key)) return;
+      // Read first, then add, so reads finishing in any order never lose a count
+      const counted = countedCatches([await getJson(storage, name)], endsAt);
+      counts.set(key, counts.get(key) + counted);
+    })
+  );
+  return counts;
 }

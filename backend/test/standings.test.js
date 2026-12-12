@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankStandings, describeCut, countedCatches } from '../lib/standings.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { rankStandings, describeCut, countedCatches, tallyCatches } from '../lib/standings.js';
+import { createStorage, putJson } from '../lib/storage/index.js';
 
 const entriesOf = (counts) => counts.map((catches, index) => ({ playerId: index + 1, catches }));
 const drawsOf = (values) => new Map(values.map((draw, index) => [index + 1, draw]));
@@ -62,4 +66,20 @@ test('only real road catches by the last catch day count; stamps and test catche
     null,
   ];
   assert.equal(countedCatches(catches, ends), 2);
+});
+
+test('the tally reads every player\'s catches from storage and loses none', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'festibus-tally-'));
+  const storage = await createStorage({ GAME_DATA_DIR: dir });
+  const a = 'a'.repeat(64);
+  const b = 'b'.repeat(64);
+  const vehicles = ['9027', '9000', '3230', '3252', '3273', '3416', '3019', '3184'];
+  for (const v of vehicles) await putJson(storage, `catches/${a}/${v}-road.json`, { kind: 'road', takenAt: 10 });
+  await putJson(storage, `catches/${b}/9027-road.json`, { kind: 'road', takenAt: 10, test: true });
+  await putJson(storage, `catches/${b}/9000-road.json`, { kind: 'road', takenAt: 10 });
+  await putJson(storage, `catches/${b}/3230-display.json`, { kind: 'display', takenAt: 10 });
+  await putJson(storage, `catches/${'c'.repeat(64)}/9027-road.json`, { kind: 'road', takenAt: 10 });
+  const counts = await tallyCatches(storage, [a, b], 1000);
+  assert.deepEqual([...counts], [[a, 8], [b, 1]]);
+  rmSync(dir, { recursive: true, force: true });
 });

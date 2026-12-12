@@ -20,9 +20,9 @@
 
 import { randomInt } from 'node:crypto';
 import { getFleet } from '../lib/fleet.js';
-import { createStorage, getJson } from '../lib/storage/index.js';
+import { createStorage } from '../lib/storage/index.js';
 import { GameStore, parseCatchId } from '../lib/game-store.js';
-import { rankStandings, describeCut, countedCatches } from '../lib/standings.js';
+import { rankStandings, describeCut, tallyCatches } from '../lib/standings.js';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -63,16 +63,7 @@ async function entries() {
       if (player?.email) players.set(key, player);
     })
   );
-  const counts = new Map([...players.keys()].map((key) => [key, 0]));
-  const names = (await storage.list('catches/')).filter((name) => name.endsWith('-road.json'));
-  await Promise.all(
-    names.map(async (name) => {
-      const key = name.split('/')[1];
-      if (!players.has(key)) return;
-      // Test catches never count, like display stamps
-      counts.set(key, counts.get(key) + countedCatches([await getJson(storage, name)], game.endsAt));
-    })
-  );
+  const counts = await tallyCatches(storage, [...players.keys()], game.endsAt);
   return { players, list: [...counts].map(([playerKey, catches]) => ({ playerId: playerKey, catches })) };
 }
 
