@@ -98,7 +98,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Festibus Spotter, the photo game. Never shown in test mode.
-  const game = useGame(!isTestMode);
+  const game = useGame(!isTestMode, data?.vehicles ?? []);
   const [startOpen, setStartOpen] = useState(false);
   const [cardVehicleId, setCardVehicleId] = useState(null);
   const [rulesOpen, setRulesOpen] = useState(() => window.location.hash === RULES_HASH);
@@ -460,19 +460,24 @@ function App() {
   const spotterHoldings = game.visible && game.started ? game.holdings : null;
   const spotterThumbs = game.thumbs;
   const stampLabel = game.game?.settings?.displayStampLabel ?? 'Stamp';
+  const spotterTesting = game.visible ? game.testing : null;
   useEffect(() => {
-    dataRef.current = data;
+    // Everything that reads vehicle positions (cards, the spread zoom) sees a tester's moved vehicle too
+    dataRef.current = data && {
+      ...data,
+      buses: withSpotterMarks(data.buses, spotterHoldings, spotterTesting, data.vehicles),
+    };
     spotterRef.current = { holdings: spotterHoldings, thumbs: spotterThumbs, stampLabel, openCard };
     if (!map || !data) return;
 
     map.getSource('routes').setData(data.routes);
-    map.getSource('buses').setData(withSpotterMarks(data.buses, spotterHoldings));
+    map.getSource('buses').setData(dataRef.current.buses);
     ensureTagImages(map, data.vehicles);
 
     // Keep an open vehicle popup with its vehicle
     const open = busPopupRef.current;
     if (open?.busId) {
-      const feature = data.buses.features.find((f) => f.properties.busId === open.busId);
+      const feature = dataRef.current.buses.features.find((f) => f.properties.busId === open.busId);
       const vehicle = data.vehicles.find((v) => v.id === open.busId);
       if (feature && vehicle) {
         open.popup.setLngLat(feature.geometry.coordinates);
@@ -500,7 +505,7 @@ function App() {
       map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: FOCUS_ZOOM });
       hasInitialFit.current = true;
     }
-  }, [map, data, spotterHoldings, spotterThumbs, stampLabel, openCard, cardContent]);
+  }, [map, data, spotterHoldings, spotterTesting, spotterThumbs, stampLabel, openCard, cardContent]);
 
   // Jump to a vehicle picked from the sidebar
   const focusVehicle = useCallback(

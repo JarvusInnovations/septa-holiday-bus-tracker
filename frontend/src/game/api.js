@@ -53,8 +53,14 @@ export const fetchGame = (token) => request('', { token });
 
 export const startGame = (fields) => request('/start', { method: 'POST', json: fields });
 
-export function submitCatch(token, file, position) {
+export function submitCatch(token, file, position, testOverride = null) {
   const form = new FormData();
+  if (testOverride) {
+    // A tester's override: this request's check only, and the catch is a test catch
+    form.append('testBus', testOverride.vehicleId);
+    form.append('testLat', String(testOverride.latitude));
+    form.append('testLon', String(testOverride.longitude));
+  }
   if (position) {
     form.append('latitude', String(position.latitude));
     form.append('longitude', String(position.longitude));

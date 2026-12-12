@@ -90,6 +90,12 @@ export default function CatchResult({ outcome, file, vehicles, game, holdings = 
             {vehicleTitle(vehicle)} {vehicle?.tag && <TagPill tag={vehicle.tag} />}
           </p>
           <p className="spotter-muted-light">{vehicleDetails(vehicle)}</p>
+          {entry.test && (
+            <p className="spotter-note">
+              <span className="spotter-mark spotter-mark-test">Test</span> A test catch: it shows in your collection but never
+              counts toward the prize. A real catch of this vehicle replaces it.
+            </p>
+          )}
           {stamp ? (
             <p className="spotter-note">
               This is a display stamp. It doesn't count toward the prize. Catch this bus on the road from{' '}

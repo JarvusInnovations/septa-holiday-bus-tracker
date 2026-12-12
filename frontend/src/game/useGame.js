@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from './api';
 import { previewRequested, gameVisibility } from './visibility';
+import { testRequested, activeTest, leaveTestMode } from './testMode';
 
 function sessionStore() {
   try {
@@ -20,11 +21,13 @@ const REFRESH_MS = 5 * 60 * 1000;
  *
  * @param {boolean} enabled - false in test mode, where the game is never shown
  */
-export default function useGame(enabled = true) {
+export default function useGame(enabled = true, vehicles = []) {
   const [token, setToken] = useState(() => api.loadToken());
   const [game, setGame] = useState(null);
   // Opened with ?spotter=preview, now or earlier in this visit
-  const [previewing] = useState(() => previewRequested(window.location.search, sessionStore()));
+  // A tester's one-vehicle override (?spotter=test&bus=...&at=lat,lon), which also shows the game
+  const [testRequest] = useState(() => testRequested(window.location.search, sessionStore()));
+  const [previewing] = useState(() => previewRequested(window.location.search, sessionStore()) || Boolean(testRequest));
   // Small photos for the vehicle list, by catch id
   const [thumbs, setThumbs] = useState(() => new Map());
   const thumbsRef = useRef(thumbs);
@@ -77,7 +80,8 @@ export default function useGame(enabled = true) {
   // Shown to everyone once public; before that, only in a preview
   const visibility = enabled ? gameVisibility(game, previewing) : 'hidden';
   const visible = visibility !== 'hidden';
-  const preview = visibility === 'preview';
+  const testing = activeTest(testRequest, vehicles, Boolean(game?.testMode));
+  const preview = visibility === 'preview' || Boolean(testing);
   const started = Boolean(token && game?.player);
 
   /** What the rider holds for each vehicle: { road, display }, each a catch or undefined. */
@@ -98,6 +102,16 @@ export default function useGame(enabled = true) {
     tokenRef.current = token;
   }, [token]);
 
+  const testingRef = useRef(null);
+  useEffect(() => {
+    testingRef.current = testing;
+  }, [testing]);
+
+  const leaveTest = useCallback(() => {
+    leaveTestMode(sessionStore());
+    window.location.href = window.location.pathname;
+  }, []);
+
   const refetch = useCallback(async () => setGame(await api.fetchGame(tokenRef.current)), []);
 
   const start = useCallback(async (fields) => {
@@ -111,7 +125,7 @@ export default function useGame(enabled = true) {
   const submit = useCallback(
     async (file, positionPromise) => {
       const position = await positionPromise;
-      const result = await api.submitCatch(tokenRef.current, file, position);
+      const result = await api.submitCatch(tokenRef.current, file, position, testingRef.current);
       await refetch();
       return result;
     },
@@ -161,6 +175,8 @@ export default function useGame(enabled = true) {
     running,
     visible,
     preview,
+    testing,
+    leaveTest,
     started,
     holdings,
     thumbs,

@@ -123,13 +123,15 @@ export default function CatchCard({
             <p className="spotter-card-details">{vehicleDetails(vehicle)}</p>
             {held?.road && (
               <p className="spotter-card-line">
-                <span className="spotter-mark spotter-mark-caught">✓ Caught</span> {formatWhen(held.road.takenAt)},{' '}
+                <span className="spotter-mark spotter-mark-caught">✓ Caught</span>
+                {held.road.test && <span className="spotter-mark spotter-mark-test">Test</span>} {formatWhen(held.road.takenAt)},{' '}
                 {whereText(held.road)}
               </p>
             )}
             {held?.display && (
               <p className="spotter-card-line">
-                <span className="spotter-mark spotter-mark-stamp">★ {stampLabel}</span> {formatWhen(held.display.takenAt)}
+                <span className="spotter-mark spotter-mark-stamp">★ {stampLabel}</span>
+                {held.display.test && <span className="spotter-mark spotter-mark-test">Test</span>} {formatWhen(held.display.takenAt)}
               </p>
             )}
             {!held && <p className="spotter-card-note spotter-card-note-plain">Not caught yet. Find it on the map and take its photo.</p>}

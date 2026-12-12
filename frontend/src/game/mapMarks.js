@@ -18,21 +18,56 @@ export function spotterMark(held) {
 }
 
 /**
- * The map's vehicles with each one's mark for this rider, as a spotterMark
- * property. Returns the collection unchanged when there is nothing to mark.
+ * The map's vehicles with this rider's marks: spotterMark ('road', 'display'
+ * or 'both') for what they hold, and spotterTest for a test catch or the
+ * vehicle a tester has moved. A tester's moved vehicle stands at the given
+ * spot, in this browser only. Returns the collection unchanged when there is
+ * nothing to mark.
  *
  * @param {object} buses - GeoJSON FeatureCollection from the map data
  * @param {Map<string, object>|null} holdings - vehicleId -> { road, display }
+ * @param {object|null} [testing] - { vehicleId, latitude, longitude }
+ * @param {object[]} [vehicles] - the fleet, for a moved vehicle that isn't on the map
  */
-export function withSpotterMarks(buses, holdings) {
-  if (!buses || !holdings || holdings.size === 0) return buses;
-  return {
-    ...buses,
-    features: buses.features.map((feature) => {
-      const mark = spotterMark(holdings.get(feature.properties.busId));
-      return mark ? { ...feature, properties: { ...feature.properties, spotterMark: mark } } : feature;
-    }),
-  };
+export function withSpotterMarks(buses, holdings, testing = null, vehicles = []) {
+  const hasHoldings = Boolean(holdings && holdings.size > 0);
+  if (!buses || (!hasHoldings && !testing)) return buses;
+
+  const moved = (id) => testing && id === testing.vehicleId;
+  const features = buses.features.map((feature) => {
+    const id = feature.properties.busId;
+    const held = hasHoldings ? holdings.get(id) : undefined;
+    const mark = spotterMark(held);
+    const test = Boolean(moved(id) || held?.road?.test || held?.display?.test);
+    if (!mark && !test) return feature;
+    return {
+      ...feature,
+      geometry: moved(id) ? { type: 'Point', coordinates: [testing.longitude, testing.latitude] } : feature.geometry,
+      properties: { ...feature.properties, ...(mark ? { spotterMark: mark } : {}), ...(test ? { spotterTest: true } : {}) },
+    };
+  });
+
+  // A moved vehicle that isn't reporting is put on the map at its test spot
+  if (testing && !features.some((f) => f.properties.busId === testing.vehicleId)) {
+    const vehicle = vehicles.find((v) => v.id === testing.vehicleId);
+    if (vehicle) {
+      const mark = spotterMark(hasHoldings ? holdings.get(vehicle.id) : undefined);
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [testing.longitude, testing.latitude] },
+        properties: {
+          busId: vehicle.id,
+          vehicleType: vehicle.type,
+          color: vehicle.color,
+          status: 'parked',
+          tagText: vehicle.tag?.text ?? null,
+          spotterTest: true,
+          ...(mark ? { spotterMark: mark } : {}),
+        },
+      });
+    }
+  }
+  return { ...buses, features };
 }
 
 function drawStar(ctx, cx, cy, outer, inner) {
@@ -88,8 +123,49 @@ function badgeImage(mark) {
   return { width: canvas.width, height: canvas.height, data };
 }
 
-/** Add the badge images and their layer. Call once, before the hop layers are added. */
+function testTagImage() {
+  const width = 34;
+  const height = 13;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * PIXEL_RATIO;
+  canvas.height = height * PIXEL_RATIO;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(PIXEL_RATIO, PIXEL_RATIO);
+  ctx.beginPath();
+  ctx.roundRect(0.5, 0.5, width - 1, height - 1, 6);
+  ctx.fillStyle = '#7a2b00';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#ffd21f';
+  ctx.stroke();
+  ctx.font = '800 9px -apple-system, "Helvetica Neue", Arial, sans-serif';
+  ctx.fillStyle = '#ffd21f';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TEST', width / 2, height / 2 + 0.5);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  return { width: canvas.width, height: canvas.height, data };
+}
+
+/** Add the badge images and their layers. Call once, before the hop layers are added. */
 export function addSpotterBadgeLayer(map, opacity) {
+  if (!map.hasImage('spotter-test-tag')) map.addImage('spotter-test-tag', testTagImage(), { pixelRatio: PIXEL_RATIO });
+  // A TEST pill just under the icon, inside its width: a tester's moved vehicle, or a test catch
+  map.addLayer({
+    id: 'spotter-test-tags',
+    type: 'symbol',
+    source: 'buses',
+    filter: ['has', 'spotterTest'],
+    layout: {
+      'icon-image': 'spotter-test-tag',
+      'icon-anchor': 'top',
+      'icon-offset': [0, 2],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.75, 13, 1],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+    paint: { 'icon-opacity': opacity },
+  });
   for (const mark of ['road', 'display', 'both']) {
     const id = `spotter-badge-${mark}`;
     if (!map.hasImage(id)) map.addImage(id, badgeImage(mark), { pixelRatio: PIXEL_RATIO });

@@ -1074,3 +1074,35 @@
   background: #f1f1f1;
   color: #555;
 }
+
+/* Test mode: a tester's moved vehicle and test catches */
+.spotter-test-tag {
+  border-color: #ffd21f;
+  background: #7a2b00;
+  color: #ffd21f;
+}
+
+.spotter-mark-test {
+  margin-left: 4px;
+  background: #7a2b00;
+  color: #ffd21f;
+  text-transform: uppercase;
+}
+
+.spotter-dock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.spotter-leave-test {
+  padding: 2px 8px;
+  border: 1px solid #ffd21f;
+  border-radius: 999px;
+  background: rgba(30, 10, 12, 0.85);
+  color: #ffd21f;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}

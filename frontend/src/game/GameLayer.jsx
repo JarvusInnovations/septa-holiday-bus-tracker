@@ -7,6 +7,7 @@ import { pointerDismissed, dismissPointer } from './pointerMemory';
 import { currentPosition, phoneKind } from './device';
 import { CAMERA_INPUT_ID, LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
+import { TagLabel } from './tagContext';
 import './Game.css';
 
 /**
@@ -203,7 +204,7 @@ export default function GameLayer({
   const showPointer = game.running && !game.started && !pointerHidden && !startOpen && !outcome && !cardVehicle;
 
   return (
-    <>
+    <TagLabel.Provider value={game.testing ? 'Test' : 'Preview'}>
       {/* Android opens the camera directly (its photos keep their location);
           everywhere else gets the usual picker, which offers the library */}
       <input
@@ -239,7 +240,16 @@ export default function GameLayer({
       )}
 
       <div className="spotter-dock">
-        {game.preview && <PreviewTag />}
+        {game.preview && (
+          <span className="spotter-dock-tag">
+            <PreviewTag />
+            {game.testing && (
+              <button type="button" className="spotter-leave-test" onClick={game.leaveTest}>
+                Leave test mode
+              </button>
+            )}
+          </span>
+        )}
         {game.started && progress && (
           <button type="button" className="spotter-progress" onClick={onShowCollection}>
             <strong>
@@ -340,6 +350,6 @@ export default function GameLayer({
           }}
         />
       )}
-    </>
+    </TagLabel.Provider>
   );
 }

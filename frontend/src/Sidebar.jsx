@@ -54,6 +54,7 @@ function VehicleRow({ vehicle, onSelect, held, thumbUrl, stampLabel, onOpenCard 
             <span className="spotter-marks">
               {held.road && <span className="spotter-mark spotter-mark-caught">✓ Caught</span>}
               {held.display && <span className="spotter-mark spotter-mark-stamp">★ {stampLabel}</span>}
+              {(held.road?.test || held.display?.test) && <span className="spotter-mark spotter-mark-test">Test</span>}
             </span>
           )}
         </span>

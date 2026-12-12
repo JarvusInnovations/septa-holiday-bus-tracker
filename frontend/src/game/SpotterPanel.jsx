@@ -3,6 +3,7 @@ import EmailForm from './EmailForm';
 import { GAME_NAME } from './text';
 import { LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
+import { TagLabel } from './tagContext';
 
 /**
  * Festibus Spotter's part of the sidebar: progress, the email address, the
@@ -17,6 +18,7 @@ export default function SpotterPanel({ game, onStart, onShowRules }) {
   const player = data?.player;
 
   return (
+    <TagLabel.Provider value={game.testing ? 'Test' : 'Preview'}>
     <section className="spotter-panel" aria-labelledby="spotter-panel-title">
       <h3 id="spotter-panel-title">
         📸 {GAME_NAME} {game.preview && <PreviewTag />}
@@ -83,5 +85,6 @@ export default function SpotterPanel({ game, onStart, onShowRules }) {
         Rules and privacy
       </button>
     </section>
+    </TagLabel.Provider>
   );
 }

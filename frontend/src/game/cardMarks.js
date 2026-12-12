@@ -39,12 +39,16 @@ export function spotterCardLines({ held, thumbUrl, stampLabel, vehicle, onOpenCa
   const lines = el('div', 'map-card-spotter-lines');
   if (held.road) {
     const line = el('div', 'map-card-line');
-    line.append(el('span', 'spotter-mark spotter-mark-caught', '✓ Caught'), ` ${formatWhen(held.road.takenAt)}`);
+    line.append(el('span', 'spotter-mark spotter-mark-caught', '✓ Caught'));
+    if (held.road.test) line.append(el('span', 'spotter-mark spotter-mark-test', 'Test'));
+    line.append(` ${formatWhen(held.road.takenAt)}`);
     lines.append(line);
   }
   if (held.display) {
     const line = el('div', 'map-card-line');
-    line.append(el('span', 'spotter-mark spotter-mark-stamp', `★ ${stampLabel}`), ` ${formatWhen(held.display.takenAt)}`);
+    line.append(el('span', 'spotter-mark spotter-mark-stamp', `★ ${stampLabel}`));
+    if (held.display.test) line.append(el('span', 'spotter-mark spotter-mark-test', 'Test'));
+    line.append(` ${formatWhen(held.display.takenAt)}`);
     lines.append(line);
   }
   if (!held.road) {
