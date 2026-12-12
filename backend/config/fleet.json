@@ -54,6 +54,13 @@
         "bg": "#ffe14d",
         "fg": "#6b3e1e",
         "border": "#6b3e1e"
+      },
+      "display": {
+        "lat": 39.9539967,
+        "lon": -75.1651246,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -68,6 +75,13 @@
         "bg": "#ffffff",
         "fg": "#d7261e",
         "border": "#d7261e"
+      },
+      "display": {
+        "lat": 39.9537989,
+        "lon": -75.1657015,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -82,6 +96,13 @@
         "bg": "#2f7fe0",
         "fg": "#ffd23f",
         "border": "#d7261e"
+      },
+      "display": {
+        "lat": 39.9538669,
+        "lon": -75.1661507,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -96,6 +117,13 @@
         "bg": "#ffffff",
         "fg": "#e21b23",
         "border": "#111111"
+      },
+      "display": {
+        "lat": 39.9541378,
+        "lon": -75.1650932,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -111,6 +139,13 @@
         "fg": "#b0124a",
         "border": "#b0124a",
         "stripes": "#ffffff"
+      },
+      "display": {
+        "lat": 39.9538469,
+        "lon": -75.1660189,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -125,6 +160,13 @@
         "bg": "#000000",
         "fg": "#ffe81f",
         "border": "#ffe81f"
+      },
+      "display": {
+        "lat": 39.9538273,
+        "lon": -75.1658891,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -139,6 +181,13 @@
         "bg": "#8dd0f5",
         "fg": "#1d3c78",
         "border": "#1d3c78"
+      },
+      "display": {
+        "lat": 39.9537754,
+        "lon": -75.1655461,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     },
     {
@@ -158,6 +207,13 @@
         "text": "Rawr! The Academy of Natural Sciences, home of my big cousins, closed its museum in September.",
         "linkText": "Help Save the Academy",
         "url": "https://save-the-academy.org/"
+      },
+      "display": {
+        "lat": 39.9538338,
+        "lon": -75.1651608,
+        "from": "2026-12-12",
+        "until": "2026-12-13",
+        "radius": 100000
       }
     }
   ]
