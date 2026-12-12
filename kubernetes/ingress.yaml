@@ -4,6 +4,9 @@ metadata:
   name: septa-holiday-bus-tracker
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Festibus Spotter photo uploads: nginx refuses bodies over 1 MB by default (HTTP 413).
+    # The app's own limit is game.maxPhotoMegabytes (15 MB); this sits just above it.
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
 spec:
   ingressClassName: nginx
   rules:
