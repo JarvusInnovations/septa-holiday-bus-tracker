@@ -4,7 +4,7 @@
 // shows only that vehicle, while the original hides it. Add other per-vehicle
 // layers to LAYERS and they hop along with it.
 
-const LAYERS = ['bus-markers', 'bus-tags'];
+const LAYERS = ['bus-markers', 'bus-tags', 'spotter-badges', 'spotter-test-tags'];
 const HOP_SUFFIX = '-hop';
 const DURATION = 650;
 

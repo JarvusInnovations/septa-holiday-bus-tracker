@@ -4,7 +4,7 @@ import { useState } from 'react';
  * The optional email address. It is what makes a rider eligible to win;
  * version 1 keeps the collection in this browser and sends no email.
  */
-export default function EmailForm({ onSave, compact = false }) {
+export default function EmailForm({ onSave, compact = false, nudge = false }) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState({ busy: false, error: null });
 
@@ -24,7 +24,8 @@ export default function EmailForm({ onSave, compact = false }) {
       <p className="spotter-email-why">
         An email address is needed to win. For now your collection is kept in this browser.
       </p>
-      <div className="spotter-email-row">
+      {/* Leaving an address is what makes a rider eligible to win: flagged as their move when they have catches */}
+      <div className={nudge ? 'spotter-email-row spotter-nudge' : 'spotter-email-row'}>
         <input
           type="email"
           inputMode="email"

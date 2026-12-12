@@ -60,6 +60,14 @@ export async function closeGame() {
   await current?.history.stop();
 }
 
+/**
+ * Whether test catches are allowed (a tester may move one vehicle to given
+ * coordinates for their own catch check). On unless GAME_TEST_MODE is false.
+ */
+export function gameTestMode(env = process.env) {
+  return !['0', 'false'].includes(String(env.GAME_TEST_MODE ?? '').trim().toLowerCase());
+}
+
 /** Whether the game is open to everyone (GAME_PUBLIC=1 or true), rather than to testers only. */
 export function gameIsPublic(env = process.env) {
   return ['1', 'true'].includes(String(env.GAME_PUBLIC ?? '').trim().toLowerCase());

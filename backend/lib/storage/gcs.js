@@ -46,6 +46,27 @@ export function gcsStorage(bucketName) {
       await bucket.file(name).delete({ ignoreNotFound: true });
     },
 
+    async getVersioned(name) {
+      const file = bucket.file(name);
+      try {
+        const [[metadata], [data]] = await Promise.all([file.getMetadata(), file.download()]);
+        return { data, generation: String(metadata.generation) };
+      } catch (error) {
+        if (notFound(error)) return null;
+        throw error;
+      }
+    },
+
+    async replaceIf(name, data, generation) {
+      try {
+        await save(name, data, { preconditionOpts: { ifGenerationMatch: Number(generation) } });
+        return true;
+      } catch (error) {
+        if (error.code === 412) return false;
+        throw error;
+      }
+    },
+
     async readStream(name) {
       const file = bucket.file(name);
       const [exists] = await file.exists();

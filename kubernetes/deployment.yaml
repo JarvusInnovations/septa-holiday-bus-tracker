@@ -26,6 +26,9 @@ spec:
               value: jarvus-festibus-game
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: /var/secrets/gcs/key.json
+            # Set to "false" and restart to refuse testers' one-vehicle overrides (?spotter=test); test catches never count
+            - name: GAME_TEST_MODE
+              value: "true"
             # Festibus Spotter is public (launched December 12, 2026). Set to "false" and restart to hide it again, leaving only ?spotter=preview
             - name: GAME_PUBLIC
               value: "true"

@@ -85,6 +85,25 @@ function contract(label, open) {
       await storage.delete(`${p}/gone.json`);
     });
 
+    test('replaceIf writes only over the version that was read', async () => {
+      await putJson(storage, `${p}/guarded.json`, { v: 1 });
+      const first = await storage.getVersioned(`${p}/guarded.json`);
+      assert.deepEqual(JSON.parse(first.data), { v: 1 });
+      assert.equal(await storage.replaceIf(`${p}/guarded.json`, JSON.stringify({ v: 2 }), first.generation), true);
+      assert.deepEqual(await getJson(storage, `${p}/guarded.json`), { v: 2 });
+      // The version read before the change is now stale
+      assert.equal(await storage.replaceIf(`${p}/guarded.json`, JSON.stringify({ v: 3 }), first.generation), false);
+      assert.deepEqual(await getJson(storage, `${p}/guarded.json`), { v: 2 });
+      // Of two racing replaces over the same version, exactly one wins
+      const second = await storage.getVersioned(`${p}/guarded.json`);
+      const results = await Promise.all(
+        [4, 5, 6].map((v) => storage.replaceIf(`${p}/guarded.json`, JSON.stringify({ v }), second.generation))
+      );
+      assert.equal(results.filter(Boolean).length, 1);
+      assert.equal(await storage.getVersioned(`${p}/missing.json`), null);
+      assert.equal(await storage.replaceIf(`${p}/missing.json`, '{}', second.generation), false);
+    });
+
     test('binary objects round-trip, and can be read as a stream', async () => {
       const bytes = randomBytes(4096);
       await storage.put(`${p}/photos/k/9027-road.jpg`, bytes);

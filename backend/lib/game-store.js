@@ -90,8 +90,15 @@ export class GameStore {
 
   // Catches
 
-  /** What a player holds, as "vehicleId:kind", from the object names alone. */
-  async caughtKeys(playerKey) {
+  /**
+   * What a player holds, as "vehicleId:kind". With realOnly, test catches are
+   * left out (a real catch may replace one); otherwise the object names alone do.
+   */
+  async caughtKeys(playerKey, { realOnly = false } = {}) {
+    if (realOnly) {
+      const entries = await this.catchesFor(playerKey);
+      return new Set(entries.filter((e) => !e.test).map((e) => `${e.vehicleId}:${e.kind}`));
+    }
     const names = await this.storage.list(`catches/${checkKey(playerKey)}/`);
     const keys = new Set();
     for (const name of names) {
@@ -112,12 +119,22 @@ export class GameStore {
    * Add a catch. The catch object is written create-only first, so of two
    * racing requests for the same vehicle and kind exactly one wins, and only
    * the winner's photo is written. Returns null if the player already had it.
+   *
+   * The one exception: a real catch replaces a test catch (entry.test) of the
+   * same vehicle and kind, so testing never blocks a real catch. The replace
+   * is guarded by the test catch's version, so it can't overwrite anything else.
    */
   async addCatch(playerKey, entry, { full, thumb }) {
     const id = catchIdOf(entry.vehicleId, entry.kind);
-    const photo = `photos/${checkKey(playerKey)}/${id}.jpg`;
-    const record = { ...entry, id, photo, thumb: photo.replace(/\.jpg$/, '-thumb.jpg') };
-    if (!(await putJsonIfAbsent(this.storage, `catches/${playerKey}/${id}.json`, record))) return null;
+    const name = `catches/${checkKey(playerKey)}/${id}.json`;
+    const photo = `photos/${playerKey}/${id}.jpg`;
+    const record = { ...entry, test: Boolean(entry.test), id, photo, thumb: photo.replace(/\.jpg$/, '-thumb.jpg') };
+    if (!(await putJsonIfAbsent(this.storage, name, record))) {
+      if (record.test) return null;
+      const existing = await this.storage.getVersioned(name);
+      if (!existing || !JSON.parse(existing.data.toString('utf8')).test) return null;
+      if (!(await this.storage.replaceIf(name, JSON.stringify(record), existing.generation))) return null;
+    }
     try {
       await this.storage.put(record.photo, full);
       await this.storage.put(record.thumb, thumb);
@@ -144,11 +161,15 @@ export class GameStore {
     return entry;
   }
 
-  /** A stream of one of the player's own photos, or null. */
-  async photoStream(playerKey, catchId, size = 'full') {
-    if (!parseCatchId(catchId)) return null;
+  /**
+   * A stream of one of the player's own photos, or null: a catch's (by its
+   * id, "9902-road") or a catch waiting on a choice (by its pending id).
+   */
+  async photoStream(playerKey, id, size = 'full') {
     const suffix = size === 'thumb' ? '-thumb.jpg' : '.jpg';
-    return this.storage.readStream(`photos/${checkKey(playerKey)}/${catchId}${suffix}`);
+    if (parseCatchId(id)) return this.storage.readStream(`photos/${checkKey(playerKey)}/${id}${suffix}`);
+    if (PENDING_ID.test(String(id))) return this.storage.readStream(`pending/${checkKey(playerKey)}/${id}${suffix}`);
+    return null;
   }
 
   // Catches waiting on the rider's choice between several vehicles

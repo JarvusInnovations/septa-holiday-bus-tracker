@@ -74,6 +74,13 @@ function drawTag(tag) {
   return { width: canvas.width, height: canvas.height, data };
 }
 
+/** A tag's width on screen in pixels, at full size (zoom 13 and in), margin included. */
+export function tagWidthPx(text) {
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = FONT;
+  return Math.ceil(measure.measureText(text).width) + PAD_X * 2 + BORDER * 2 + 6;
+}
+
 /** Make sure the map has a tag image for every vehicle in this data. */
 export function ensureTagImages(map, vehicles) {
   for (const v of vehicles) {

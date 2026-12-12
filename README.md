@@ -145,6 +145,16 @@ Whether riders see the game is a separate switch, the `GAME_PUBLIC` environment 
 
 The preview is a switch on what the page shows, not a lock: the API answers the same either way, and catches made in a preview are real.
 
+### Test mode
+
+To try the game away from the buses, open it with one vehicle placed where you are:
+
+```
+https://festibuses.septa.mobi/?spotter=test&bus=3230&at=39.9526,-75.1652
+```
+
+In that browser only (until you tap "Leave test mode" or close the tab), Star Wars 3230 stands at those coordinates on the map and in your catch check. Catches made this way are test catches: they show with a TEST mark and never count toward the prizes, and a real catch of the same vehicle later replaces one. Nobody else's map or catches change. Set `GAME_TEST_MODE=false` on the server to turn it off without a release.
+
 ### Where the game's data lives
 
 Everything the game keeps (players, catches, photos, choices waiting on the rider, position history and the standings) is objects in one private Google Cloud Storage bucket; the pod itself keeps nothing. The object names are listed in the spec.
