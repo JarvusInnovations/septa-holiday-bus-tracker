@@ -144,11 +144,15 @@ export class GameStore {
     return entry;
   }
 
-  /** A stream of one of the player's own photos, or null. */
-  async photoStream(playerKey, catchId, size = 'full') {
-    if (!parseCatchId(catchId)) return null;
+  /**
+   * A stream of one of the player's own photos, or null: a catch's (by its
+   * id, "9902-road") or a catch waiting on a choice (by its pending id).
+   */
+  async photoStream(playerKey, id, size = 'full') {
     const suffix = size === 'thumb' ? '-thumb.jpg' : '.jpg';
-    return this.storage.readStream(`photos/${checkKey(playerKey)}/${catchId}${suffix}`);
+    if (parseCatchId(id)) return this.storage.readStream(`photos/${checkKey(playerKey)}/${id}${suffix}`);
+    if (PENDING_ID.test(String(id))) return this.storage.readStream(`pending/${checkKey(playerKey)}/${id}${suffix}`);
+    return null;
   }
 
   // Catches waiting on the rider's choice between several vehicles

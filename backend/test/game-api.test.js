@@ -287,3 +287,34 @@ test('GET /api/game says whether the game is public; nothing else depends on it'
   assert.equal((await start()).statusCode, 200);
   delete process.env.GAME_PUBLIC;
 });
+
+test('a catch waiting on a choice can be given up, and its photo read until then, only by its player', async () => {
+  const { token } = (await start()).json();
+  const other = (await start()).json().token;
+  // At City Hall: 9027, 9000 and 3230 all match
+  const res = await submit(token, { photo: await photoAt(0) });
+  assert.equal(res.json().result, 'choose');
+  const id = res.json().catch.id;
+
+  // The waiting choice is listed, and its photo can be read by its player only
+  const listed = (await app.inject({ url: '/api/game', headers: auth(token) })).json().choosing;
+  assert.deepEqual(listed.map((c) => c.id), [id]);
+  assert.equal(listed[0].candidates.length, 3);
+  const photo = await app.inject({ url: `/api/game/photos/${id}`, headers: auth(token) });
+  assert.equal(photo.statusCode, 200);
+  assert.equal(photo.headers['content-type'], 'image/jpeg');
+  assert.equal((await app.inject({ url: `/api/game/photos/${id}?size=thumb`, headers: auth(token) })).statusCode, 200);
+  assert.equal((await app.inject({ url: `/api/game/photos/${id}`, headers: auth(other) })).statusCode, 404);
+
+  // Someone else can't give it up
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/game/catches/${id}`, headers: auth(other) })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/game/catches/${id}` })).statusCode, 401);
+
+  const gone = await app.inject({ method: 'DELETE', url: `/api/game/catches/${id}`, headers: auth(token) });
+  assert.deepEqual(gone.json(), { result: 'given_up' });
+  assert.deepEqual((await app.inject({ url: '/api/game', headers: auth(token) })).json().choosing, []);
+  assert.equal((await app.inject({ url: `/api/game/photos/${id}`, headers: auth(token) })).statusCode, 404);
+  // Giving up twice, or a settled catch, finds nothing
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/game/catches/${id}`, headers: auth(token) })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'DELETE', url: '/api/game/catches/9027-road', headers: auth(token) })).statusCode, 404);
+});

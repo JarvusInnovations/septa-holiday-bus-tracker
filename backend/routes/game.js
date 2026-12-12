@@ -343,6 +343,23 @@ export default async function gameRoutes(fastify, { now = () => Date.now() } = {
     }
   );
 
+  // Give up a catch that is waiting on a choice: its objects and photo are deleted
+  fastify.delete(
+    '/api/game/catches/:id',
+    { schema: { params: { type: 'object', properties: { id: { type: 'string', maxLength: 40 } } } } },
+    async (request, reply) => {
+      const ctx = await gate(request, reply, 'update');
+      if (!ctx) return reply;
+      // Looked up under the caller's own key, so someone else's id finds nothing
+      const pending = await ctx.store.getPending(ctx.player.key, request.params.id);
+      if (!pending) {
+        return reply.code(404).send({ error: 'not_found', message: "That choice isn't yours, or is already settled." });
+      }
+      await ctx.store.removePending(ctx.player.key, pending.id);
+      return { result: 'given_up' };
+    }
+  );
+
   // The caller's own photo, or its thumbnail
   fastify.get(
     '/api/game/photos/:id',
