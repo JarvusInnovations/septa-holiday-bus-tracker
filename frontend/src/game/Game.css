@@ -665,3 +665,25 @@
   top: 14px;
   left: 14px;
 }
+
+/* What the rider holds, in a vehicle's map card */
+.map-card-spotter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eee;
+}
+
+.map-card-spotter-thumb {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.map-card-spotter-lines .map-card-line + .map-card-line {
+  margin-top: 3px;
+}

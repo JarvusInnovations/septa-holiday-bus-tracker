@@ -1,0 +1,47 @@
+// What a rider holds of a vehicle, for its map card: a line for a road catch
+// and for a display stamp, with when, and their thumbnail. Built as DOM nodes
+// with text content, like the rest of the map card. Keep "popup" out of class
+// names (see mapCard.js).
+
+import { formatWhen } from './device';
+import { roadFromText } from './text';
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+/**
+ * @param {object} options
+ * @param {object} options.held - { road, display } catches for this vehicle
+ * @param {string|undefined} options.thumbUrl - the rider's thumbnail, once loaded
+ * @param {string} options.stampLabel - "Met at LOVE Park"
+ * @param {object} options.vehicle - from the map data, for its ridesFrom date
+ */
+export function spotterCardLines({ held, thumbUrl, stampLabel, vehicle }) {
+  const root = el('div', 'map-card-spotter');
+  if (thumbUrl) {
+    const img = el('img', 'map-card-spotter-thumb');
+    img.src = thumbUrl;
+    img.alt = 'Your photo';
+    root.append(img);
+  }
+  const lines = el('div', 'map-card-spotter-lines');
+  if (held.road) {
+    const line = el('div', 'map-card-line');
+    line.append(el('span', 'spotter-mark spotter-mark-caught', '✓ Caught'), ` ${formatWhen(held.road.takenAt)}`);
+    lines.append(line);
+  }
+  if (held.display) {
+    const line = el('div', 'map-card-line');
+    line.append(el('span', 'spotter-mark spotter-mark-stamp', `★ ${stampLabel}`), ` ${formatWhen(held.display.takenAt)}`);
+    lines.append(line);
+  }
+  if (!held.road) {
+    lines.append(el('div', 'map-card-line map-card-muted', `Catch it on the road from ${roadFromText(vehicle)}.`));
+  }
+  root.append(lines);
+  return root;
+}

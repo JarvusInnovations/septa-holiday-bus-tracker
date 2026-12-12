@@ -19,6 +19,8 @@ import useGame from './game/useGame';
 import GameLayer from './game/GameLayer';
 import SpotterPanel from './game/SpotterPanel';
 import Rules from './game/Rules';
+import { withSpotterMarks, addSpotterBadgeLayer } from './game/mapMarks';
+import { spotterCardLines } from './game/cardMarks';
 import './App.css';
 
 const PHILADELPHIA_CENTER = [-75.1652, 39.9526];
@@ -148,6 +150,22 @@ function App() {
     setSidebarOpen(true);
   }, [closeWelcome]);
 
+  // Festibus Spotter's marks, read by the map card when it is built: what the
+  // rider holds of each vehicle (only once they have started and can see the game)
+  const spotterRef = useRef(null);
+  const cardContent = useCallback((vehicle) => {
+    const content = busPopupContent(vehicle, isTestMode);
+    const spotter = spotterRef.current;
+    const held = spotter?.holdings?.get(vehicle.id);
+    if (held) {
+      const entry = held.road ?? held.display;
+      content.append(
+        spotterCardLines({ held, thumbUrl: spotter.thumbs.get(entry.id), stampLabel: spotter.stampLabel, vehicle })
+      );
+    }
+    return content;
+  }, []);
+
   const showBusPopup = useCallback((mapInstance, busId) => {
     const current = dataRef.current;
     const feature = current?.buses.features.find((f) => f.properties.busId === busId);
@@ -157,7 +175,7 @@ function App() {
     busPopupRef.current?.popup.remove();
     const popup = new MapCard({ offsetY: -44 })
       .setLngLat(feature.geometry.coordinates)
-      .setDOMContent(busPopupContent(vehicle, isTestMode))
+      .setDOMContent(cardContent(vehicle))
       .setExtra(dinoPal(vehicle))
       .addTo(mapInstance);
     popup.on('close', () => {
@@ -165,7 +183,7 @@ function App() {
     });
     busPopupRef.current = { busId, popup };
     return feature;
-  }, []);
+  }, [cardContent]);
 
   // Create the map
   useEffect(() => {
@@ -323,6 +341,7 @@ function App() {
 
       if (removed) return;
       addTagLayer(mapInstance, VEHICLE_OPACITY);
+      addSpotterBadgeLayer(mapInstance, VEHICLE_OPACITY);
       addHopLayers(mapInstance);
 
       // One tap handler for everything tappable. Fingers are wider than the
@@ -402,13 +421,17 @@ function App() {
     };
   }, [showBusPopup]);
 
-  // Push new data onto the map
+  // Push new data onto the map, with the rider's marks
+  const spotterHoldings = game.visible && game.started ? game.holdings : null;
+  const spotterThumbs = game.thumbs;
+  const stampLabel = game.game?.settings?.displayStampLabel ?? 'Stamp';
   useEffect(() => {
     dataRef.current = data;
+    spotterRef.current = { holdings: spotterHoldings, thumbs: spotterThumbs, stampLabel };
     if (!map || !data) return;
 
     map.getSource('routes').setData(data.routes);
-    map.getSource('buses').setData(data.buses);
+    map.getSource('buses').setData(withSpotterMarks(data.buses, spotterHoldings));
     ensureTagImages(map, data.vehicles);
 
     // Keep an open vehicle popup with its vehicle
@@ -418,7 +441,7 @@ function App() {
       const vehicle = data.vehicles.find((v) => v.id === open.busId);
       if (feature && vehicle) {
         open.popup.setLngLat(feature.geometry.coordinates);
-        open.popup.setDOMContent(busPopupContent(vehicle, isTestMode));
+        open.popup.setDOMContent(cardContent(vehicle));
       } else {
         open.popup.remove();
       }
@@ -442,7 +465,7 @@ function App() {
       map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: FOCUS_ZOOM });
       hasInitialFit.current = true;
     }
-  }, [map, data]);
+  }, [map, data, spotterHoldings, spotterThumbs, stampLabel, cardContent]);
 
   // Jump to a vehicle picked from the sidebar
   const focusVehicle = useCallback(
