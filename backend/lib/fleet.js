@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseGame } from './game-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +18,7 @@ export const VEHICLE_COLORS = [
   '#26c6da',
 ];
 
-const EMPTY_FLEET = { vehicles: [], notice: null, video: null };
+const EMPTY_FLEET = { vehicles: [], notice: null, video: null, game: null };
 
 let cached = EMPTY_FLEET;
 let cachedMtimeMs = null;
@@ -68,7 +69,7 @@ function parseRidesFrom(raw, id) {
  * Validate and normalize fleet config.
  *
  * @param {object} raw - parsed fleet.json
- * @returns {{vehicles: object[], notice: object|null, video: object|null}}
+ * @returns {{vehicles: object[], notice: object|null, video: object|null, game: object|null}}
  */
 export function parseFleet(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.vehicles)) {
@@ -121,7 +122,8 @@ export function parseFleet(raw) {
     }
   }
 
-  return { vehicles, notice, video: parseVideo(raw.video) };
+  // Festibus Spotter, the photo game; null (off) when there is no game block
+  return { vehicles, notice, video: parseVideo(raw.video), game: parseGame(raw.game) };
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;

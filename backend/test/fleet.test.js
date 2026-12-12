@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseFleet, activeNotice, VEHICLE_COLORS } from '../lib/fleet.js';
 
 test('an empty fleet is valid (coming soon mode)', () => {
-  assert.deepEqual(parseFleet({ vehicles: [], notice: null }), { vehicles: [], notice: null, video: null });
+  assert.deepEqual(parseFleet({ vehicles: [], notice: null }), { vehicles: [], notice: null, video: null, game: null });
 });
 
 test('vehicles get a type, color and null theme by default', () => {
