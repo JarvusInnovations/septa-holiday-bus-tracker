@@ -93,6 +93,7 @@ test('the cheat sheet carries the game\'s facts as the rules state them', () => 
     'Monday, January 4',
     'SEPTA employees and their immediate family members are not eligible.',
     '"SEPTA may use my photos"',
+    'Festibus Spotter is run by the team behind the unofficial Festibus Tracker. SEPTA supplies the prizes and gets them to the winners.',
   ]) {
     assert.ok(crewHtml.includes(fact), fact);
   }
