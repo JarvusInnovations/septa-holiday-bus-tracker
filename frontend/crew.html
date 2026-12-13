@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <title>Festibus crew sheet</title>
+  </head>
+  <body>
+    <main>
+      <h1>Festibus crew sheet</h1>
+
+      <button type="button" id="crew-qr" class="crew-qr" aria-label="Show the QR code full screen">
+        <!--site-qr-->
+      </button>
+      <p class="crew-url">festibuses.septa.mobi</p>
+      <p class="crew-hint">Tap the code to show it full screen.</p>
+
+      <section class="crew-sheet" aria-labelledby="crew-sheet-title">
+        <h2 id="crew-sheet-title">What to tell guests</h2>
+        <p class="crew-say">Festibus Spotter: catch the Festibuses by taking photos of them up close. The three riders who catch the most win a SEPTA Store gift card.</p>
+
+        <p><strong>How to play</strong></p>
+        <ol>
+          <li>Scan the code and tap <strong>Catch</strong> on the map.</li>
+          <li>Tick "I am 18 or older". An email address is optional, but it is needed to win.</li>
+          <li>Tap <strong>Start and take a photo</strong>, up close to a Festibus. A Festibus within 150 meters of where the photo was taken counts.</li>
+        </ol>
+
+        <p><strong>Two legs</strong></p>
+        <ol>
+          <li><strong>Now, at LOVE Park:</strong> until the buses start carrying riders on December 21, a photo of a bus earns a "Met at LOVE Park" stamp. It goes in the guest's collection but does not count toward the prizes.</li>
+          <li><strong>From December 21, on the road:</strong> catch the same bus on the road, and that catch counts. The trolleys are already carrying riders, so they count from the start.</li>
+        </ol>
+
+        <p><strong>Winning</strong></p>
+        <ul>
+          <li>3 SEPTA Store gift cards, one per winner. Riders are ranked by how many different vehicles they caught on the road. Ties for the last places are drawn at random.</li>
+          <li>Catches count for photos taken by Thursday, December 31, 11:59 pm. Photos and an email address can be added until Sunday, January 3, 11:59 pm. Winners are emailed on Monday, January 4.</li>
+          <li>Entrants must be 18 or older. SEPTA employees and their immediate family members are not eligible. A younger rider can hunt with a parent, on the parent's phone, as the parent's entry.</li>
+        </ul>
+
+        <p class="crew-note">For the crew: after the contest, you'll get access to the photos guests took of your bus, from guests who left "SEPTA may use my photos" ticked.</p>
+      </section>
+
+      <section aria-labelledby="crew-board-title">
+        <h2 id="crew-board-title">Catches so far</h2>
+        <p class="crew-muted">Display stamps and road catches, per Festibus.</p>
+        <div id="crew-board" aria-live="polite"><p class="crew-muted">Loading…</p></div>
+        <p id="crew-updated" class="crew-updated"></p>
+      </section>
+    </main>
+
+    <div id="crew-qr-full" class="crew-qr-full" role="button" aria-label="Close the full-screen QR code" hidden>
+      <!--site-qr-->
+    </div>
+
+    <script type="module" src="/src/crew/main.js"></script>
+  </body>
+</html>

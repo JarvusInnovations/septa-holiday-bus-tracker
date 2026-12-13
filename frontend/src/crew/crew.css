@@ -1,0 +1,59 @@
+/* The crew page: plain, high contrast, one column, thumb-sized targets. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: #fff;
+  color: #000;
+  font-size: 18px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+main { max-width: 520px; margin: 0 auto; padding: 12px 14px 40px; }
+
+h1 { font-size: 20px; margin-bottom: 8px; }
+h2 { font-size: 20px; margin: 24px 0 8px; padding-top: 16px; border-top: 2px solid #000; }
+
+.crew-qr {
+  display: block;
+  width: 100%;
+  border: 2px solid #000;
+  background: #fff;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.crew-qr svg, .crew-qr-full svg { display: block; width: 100%; height: auto; }
+
+.crew-url { text-align: center; font-size: 22px; font-weight: 700; margin-top: 6px; word-break: break-all; }
+.crew-hint { text-align: center; font-size: 15px; color: #333; }
+
+.crew-sheet p, .crew-sheet li { margin-bottom: 8px; }
+.crew-sheet ol, .crew-sheet ul { padding-left: 22px; }
+.crew-sheet .crew-say { font-size: 20px; font-weight: 700; }
+.crew-note { border: 2px solid #000; padding: 10px 12px; margin-top: 12px; }
+
+.crew-table { width: 100%; border-collapse: collapse; font-size: 18px; }
+.crew-table th, .crew-table td { text-align: left; padding: 10px 4px; border-bottom: 1px solid #999; vertical-align: top; }
+.crew-table tfoot th, .crew-table tfoot td { border-bottom: 0; border-top: 2px solid #000; font-weight: 700; }
+.crew-rank { width: 2em; }
+.crew-count { text-align: right !important; font-weight: 700; font-variant-numeric: tabular-nums; width: 4.5em; }
+.crew-muted { color: #333; }
+.crew-updated { font-size: 15px; color: #333; margin-top: 8px; }
+
+.crew-qr-full {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.crew-qr-full[hidden] { display: none; }
+.crew-qr-full svg { width: min(100vw, 100vh); max-width: 100%; }
