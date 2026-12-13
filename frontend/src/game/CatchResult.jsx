@@ -7,8 +7,9 @@ import { CAMERA_INPUT_ID, LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
 import { formatDistance } from './device';
 import { vehicleTitle, vehicleDetails, roadFromText, shareCatch, canShare } from './text';
+import { CHECKING_TEXT, KEEP_OPEN_TEXT } from './photoCheck';
 
-function Shell({ emoji, title, children, onClose, preview }) {
+function Shell({ emoji, title, children, onClose, preview, busy = false }) {
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -21,10 +22,16 @@ function Shell({ emoji, title, children, onClose, preview }) {
     <div
       className="coming-soon welcome spotter-overlay"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        // While a photo is being checked, a tap beside the card does nothing
+        if (event.target === event.currentTarget && !busy) onClose();
       }}
     >
-      <div className="coming-soon-card spotter-card" role="dialog" aria-labelledby="spotter-result-title">
+      <div
+        className={busy ? 'coming-soon-card spotter-card spotter-card-busy' : 'coming-soon-card spotter-card'}
+        role="dialog"
+        aria-labelledby="spotter-result-title"
+        aria-busy={busy || undefined}
+      >
         <button type="button" className="spotter-close" onClick={onClose} aria-label="Close">
           &times;
         </button>
@@ -104,9 +111,15 @@ export default function CatchResult({ outcome, file, vehicles, game, holdings = 
 
   if (outcome.state === 'checking') {
     return (
-      <Shell preview={preview} emoji="🔎" title="Checking your photo…" onClose={close}>
+      <Shell preview={preview} emoji="🔎" title="Checking your photo…" onClose={close} busy>
         <PhotoPreview file={file} />
-        <p>Looking for the Festibuses that were near you when it was taken.</p>
+        <p>{CHECKING_TEXT}</p>
+        {/* A light mask with a moving sweep, so the wait never looks like a stall.
+            The status line is announced once; it does not change while it waits. */}
+        <div className="spotter-check-mask" aria-hidden="true" />
+        <p className="spotter-waiting spotter-check-status" role="status">
+          <span className="spotter-spinner" aria-hidden="true" /> {KEEP_OPEN_TEXT}
+        </p>
       </Shell>
     );
   }
