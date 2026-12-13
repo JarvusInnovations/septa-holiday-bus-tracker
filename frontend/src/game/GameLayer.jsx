@@ -5,7 +5,7 @@ import CatchCard from './CatchCard';
 import CatchPointer from './CatchPointer';
 import { pointerDismissed, dismissPointer } from './pointerMemory';
 import { phoneKind, readPhotoLocation, locationPermission, browserLocation } from './device';
-import { locationStep } from './locationPlan';
+import { runPhotoCheck, isChecking } from './photoCheck';
 import { CAMERA_INPUT_ID, LIBRARY_INPUT_ID } from './ids';
 import PreviewTag from './PreviewTag';
 import { TagLabel } from './tagContext';
@@ -48,51 +48,26 @@ export default function GameLayer({
   const phone = phoneKind();
 
   /**
-   * Check a photo. Its own location and time are used when it has them, and
-   * then the phone's location is never asked for. Only a photo without them
-   * needs the phone's location, asked now, after the photo: never in the tap
-   * that opened the camera, where the two prompts collided on a real phone.
-   * On a refusal or no answer the photo is kept, so the rider can try the
-   * location again without a new photo.
+   * Check a photo (see runPhotoCheck): the checking screen goes up at once and
+   * stays until a result, a choice, an error or a location problem replaces it.
    */
   const checkPhoto = useCallback(
     async (photo, { needLocation = false } = {}) => {
       const check = ++checkRef.current;
-      const current = () => check === checkRef.current;
-      setOutcome({ state: 'checking' });
       try {
-        // Picked straight after Start: send it once the player exists
-        if (startingRef.current) await startingRef.current;
-        let askPhone = needLocation;
-        // At most twice: the second time when the server found no location in
-        // a photo this page thought had one
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          const ownLocation = askPhone ? false : await readPhotoLocation(photo);
-          let position = null;
-          const step = locationStep(ownLocation, ownLocation ? undefined : await locationPermission());
-          if (step !== 'none') {
-            // Already allowed: a silent reading. Otherwise say why while the browser asks.
-            if (step === 'explain' && current()) setOutcome({ state: 'locating' });
-            const reading = await browserLocation();
-            if (!current()) return;
-            if (reading.failure) {
-              setOutcome({ state: 'location_failed', reason: reading.failure });
-              return;
-            }
-            position = reading.position;
-            setOutcome({ state: 'checking' });
-          }
-          const data = await game.submit(photo, position);
-          if (!current()) return;
-          if (data.result === 'no_location' && !position && attempt === 0) {
-            askPhone = true;
-            continue;
-          }
-          setOutcome({ state: 'done', data });
-          return;
-        }
-      } catch (error) {
-        if (current()) setOutcome({ state: 'error', message: error.message || 'Something went wrong. Try again.' });
+        await runPhotoCheck(
+          photo,
+          {
+            show: setOutcome,
+            isCurrent: () => check === checkRef.current,
+            starting: () => startingRef.current,
+            readPhotoLocation,
+            locationPermission,
+            browserLocation: () => browserLocation(),
+            submit: (file, position) => game.submit(file, position),
+          },
+          { needLocation }
+        );
       } finally {
         startingRef.current = null;
       }
@@ -239,7 +214,8 @@ export default function GameLayer({
   );
 
   const closeOutcome = useCallback(() => {
-    if (outcome?.state === 'checking') return;
+    // Nothing closes the checking screen: it waits for the result
+    if (isChecking(outcome)) return;
     // Closed while waiting for location: stop waiting
     if (outcome?.state === 'locating') checkRef.current += 1;
     setOutcome(null);
