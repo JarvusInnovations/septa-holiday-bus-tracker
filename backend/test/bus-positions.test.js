@@ -186,3 +186,45 @@ test('a vehicle on display is shown at its display position when silent or close
   const nextDay = buildModeData(fleet, reportingOf(live('3230', { timestamp: NOW / 1000 + 86400 })), NOW + 24 * 3600 * 1000);
   assert.deepEqual(marker(nextDay, '3230').geometry.coordinates, [lonAt(3), LAT]);
 });
+
+test('a display with hours places the vehicle only inside them; outside, the map shows what the feed says', () => {
+  // NOW is 6:03 pm on December 10. Display spot 100 m north of where test vehicles report
+  const spot = { lat: LAT + 100 / 111195, lon: lonAt(3) };
+  const sunday = { lat: LAT + 200 / 111195, lon: lonAt(3) };
+  const hours = [
+    { date: '2026-12-10', from: '11:00', until: '18:00' },
+    { date: '2026-12-11', from: '11:00', until: '15:00', ...sunday },
+  ];
+  const { vehicles: fleet } = parseFleet({
+    vehicles: [
+      { id: '3230', ridesFrom: '2026-12-21', display: { ...spot, hours } },
+      { id: '3273', ridesFrom: '2026-12-21', display: { ...spot, hours } },
+    ],
+  });
+  const at = (iso) => Date.parse(iso);
+
+  // Inside the window: reporting close by, and silent, both stand at the spot
+  const inside = at('2026-12-10T17:59:00-05:00');
+  const during = buildModeData(fleet, reportingOf(live('3230', { timestamp: inside / 1000 - 15 })), inside);
+  assert.deepEqual(marker(during, '3230').geometry.coordinates, [spot.lon, spot.lat]);
+  assert.equal(byId(during, '3273').status, 'parked');
+  assert.deepEqual(marker(during, '3273').geometry.coordinates, [spot.lon, spot.lat]);
+
+  // One minute after the window closes: the reporting bus is where it reports,
+  // and the silent bus is not reporting, with no marker, as with no display at all
+  const after = buildModeData(fleet, reportingOf(live('3230')), NOW);
+  assert.deepEqual(marker(after, '3230').geometry.coordinates, [lonAt(3), LAT]);
+  assert.equal(byId(after, '3273').status, 'not_reporting');
+  assert.equal(marker(after, '3273'), undefined);
+
+  // One minute before the window opens: the same
+  const before = at('2026-12-10T10:59:00-05:00');
+  const early = buildModeData(fleet, reportingOf(live('3230', { timestamp: before / 1000 - 15 })), before);
+  assert.deepEqual(marker(early, '3230').geometry.coordinates, [lonAt(3), LAT]);
+  assert.equal(marker(early, '3273'), undefined);
+
+  // The next day's window has its own spot
+  const nextDay = at('2026-12-11T12:00:00-05:00');
+  const second = buildModeData(fleet, new Map(), nextDay);
+  assert.deepEqual(marker(second, '3273').geometry.coordinates, [sunday.lon, sunday.lat]);
+});

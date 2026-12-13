@@ -97,7 +97,7 @@ test('a vehicle can have a display position, active on its dates', () => {
     ],
   });
   assert.deepEqual(vehicles[0].display, {
-    latitude: 39.9542, longitude: -75.1656, from: '2026-12-12', until: '2026-12-13', radiusMeters: 300,
+    latitude: 39.9542, longitude: -75.1656, from: '2026-12-12', until: '2026-12-13', hours: null, radiusMeters: 300,
   });
   const at = (iso) => activeDisplay(vehicles[0], Date.parse(iso));
   assert.equal(at('2026-12-11T23:59:00-05:00'), null);
@@ -131,4 +131,103 @@ test('a vehicle snaps to its display position only in its window, and only when 
   assert.equal(snapToDisplay(bus, inWindow, far), null);
   assert.equal(snapToDisplay(bus, inWindow, null), bus.display);
   assert.equal(snapToDisplay(bus, Date.parse('2026-12-14T14:00:00-05:00'), { latitude: 39.9542, longitude: -75.1656 }), null);
+});
+
+// Display hours: the committed shape for the LOVE Park weekend
+const HOURS_SPOT = { lat: 39.9542, lon: -75.1656 };
+const SUNDAY_SPOT = { lat: 39.9539, lon: -75.1651 };
+const hoursBus = (display) => parseFleet({ vehicles: [{ id: '3230', display }] }).vehicles[0];
+const WEEKEND = {
+  ...HOURS_SPOT,
+  from: '2026-12-12',
+  until: '2026-12-13',
+  hours: [
+    { date: '2026-12-12', from: '11:00', until: '19:00' },
+    { date: '2026-12-13', from: '11:00', until: '15:00', ...SUNDAY_SPOT },
+  ],
+};
+const ms = (iso) => Date.parse(iso);
+
+test('with hours, a display is active only inside one of its windows', () => {
+  const bus = hoursBus(WEEKEND);
+  const at = (iso) => activeDisplay(bus, ms(iso));
+  // Inside Saturday's window, at the block's position
+  assert.equal(at('2026-12-12T11:00:00-05:00').latitude, HOURS_SPOT.lat);
+  assert.equal(at('2026-12-12T14:00:00-05:00').longitude, HOURS_SPOT.lon);
+  assert.equal(at('2026-12-12T18:59:00-05:00').latitude, HOURS_SPOT.lat);
+  // One minute before and one minute after: inactive (until is excluded)
+  assert.equal(at('2026-12-12T10:59:00-05:00'), null);
+  assert.equal(at('2026-12-12T19:00:00-05:00'), null);
+  assert.equal(at('2026-12-12T19:01:00-05:00'), null);
+  // Overnight, inside the block's dates but outside the hours
+  assert.equal(at('2026-12-12T23:30:00-05:00'), null);
+  assert.equal(at('2026-12-13T08:00:00-05:00'), null);
+  // A date with no window, inside and outside the block's dates
+  assert.equal(at('2026-12-14T14:00:00-05:00'), null);
+  assert.equal(at('2026-12-11T14:00:00-05:00'), null);
+});
+
+test('a window\'s own position replaces the block\'s for that window only', () => {
+  const bus = hoursBus(WEEKEND);
+  const sunday = activeDisplay(bus, ms('2026-12-13T12:00:00-05:00'));
+  assert.equal(sunday.latitude, SUNDAY_SPOT.lat);
+  assert.equal(sunday.longitude, SUNDAY_SPOT.lon);
+  assert.equal(sunday.radiusMeters, 300);
+  assert.equal(activeDisplay(bus, ms('2026-12-13T10:59:00-05:00')), null);
+  assert.equal(activeDisplay(bus, ms('2026-12-13T15:00:00-05:00')), null);
+  // Saturday keeps the block's position, and the block itself is untouched
+  assert.equal(activeDisplay(bus, ms('2026-12-12T12:00:00-05:00')).latitude, HOURS_SPOT.lat);
+  assert.equal(bus.display.latitude, HOURS_SPOT.lat);
+  // The snap radius is measured from the window's position
+  const nearSunday = { latitude: SUNDAY_SPOT.lat + 250 / 111195, longitude: SUNDAY_SPOT.lon };
+  const farSunday = { latitude: SUNDAY_SPOT.lat + 350 / 111195, longitude: SUNDAY_SPOT.lon };
+  assert.equal(snapToDisplay(bus, ms('2026-12-13T12:00:00-05:00'), nearSunday).latitude, SUNDAY_SPOT.lat);
+  assert.equal(snapToDisplay(bus, ms('2026-12-13T12:00:00-05:00'), farSunday), null);
+});
+
+test('with hours, the block\'s dates are optional, and when given both must hold', () => {
+  const noDates = hoursBus({ ...HOURS_SPOT, hours: [{ date: '2026-12-12', from: '11:00', until: '19:00' }] });
+  assert.notEqual(activeDisplay(noDates, ms('2026-12-12T12:00:00-05:00')), null);
+  assert.equal(activeDisplay(noDates, ms('2026-12-12T20:00:00-05:00')), null);
+  // A window outside the block's dates never applies
+  const clipped = hoursBus({ ...HOURS_SPOT, from: '2026-12-13', hours: [{ date: '2026-12-12', from: '11:00', until: '19:00' }] });
+  assert.equal(activeDisplay(clipped, ms('2026-12-12T12:00:00-05:00')), null);
+});
+
+test('a snap outside the hours never happens, silent or close by', () => {
+  const bus = hoursBus(WEEKEND);
+  const night = ms('2026-12-12T22:00:00-05:00');
+  assert.equal(snapToDisplay(bus, night, null), null);
+  assert.equal(snapToDisplay(bus, night, { latitude: HOURS_SPOT.lat, longitude: HOURS_SPOT.lon }), null);
+  assert.notEqual(snapToDisplay(bus, ms('2026-12-12T18:00:00-05:00'), null), null);
+});
+
+test('hours are wall-clock in Philadelphia, across a clock change', () => {
+  // March 8, 2026: clocks go forward at 2 am, so 1:00 to 4:00 is two real hours
+  const bus = hoursBus({ ...HOURS_SPOT, hours: [{ date: '2026-03-08', from: '01:00', until: '04:00' }] });
+  assert.notEqual(activeDisplay(bus, ms('2026-03-08T01:00:00-05:00')), null);
+  assert.notEqual(activeDisplay(bus, ms('2026-03-08T03:59:00-04:00')), null);
+  assert.equal(activeDisplay(bus, ms('2026-03-08T04:00:00-04:00')), null);
+  assert.equal(bus.display.hours[0].endMs - bus.display.hours[0].startMs, 2 * 3600 * 1000);
+});
+
+test('display hours are checked when the fleet loads', () => {
+  const load = (hours) => () => parseFleet({ vehicles: [{ id: '9', display: { ...HOURS_SPOT, hours } }] });
+  const win = (extra) => [{ date: '2026-12-12', from: '11:00', until: '19:00', ...extra }];
+  assert.throws(load([]), /fleet vehicle 9 has display hours that are not a list/);
+  assert.throws(load({ date: '2026-12-12' }), /not a list/);
+  assert.throws(load(['11:00-19:00']), /hours\[0\] is not an object/);
+  assert.throws(load(win({ date: '2026-12-32' })), /hours\[0\] date "2026-12-32" is not a date/);
+  assert.throws(load(win({ date: 'Dec 12' })), /not a date/);
+  assert.throws(load(win({ date: undefined })), /not a date/);
+  assert.throws(load(win({ from: '11am' })), /hours\[0\] from "11am" is not a time of day/);
+  assert.throws(load(win({ from: '9:00' })), /is not a time of day/);
+  assert.throws(load(win({ until: '24:00' })), /hours\[0\] until "24:00" is not a time of day/);
+  assert.throws(load(win({ until: '19:60' })), /is not a time of day/);
+  assert.throws(load(win({ until: '11:00' })), /hours\[0\] until 11:00 is not after from 11:00/);
+  assert.throws(load(win({ from: '19:00', until: '11:00' })), /is not after/);
+  assert.throws(load([...win(), ...win({ lat: 39.95 })]), /hours\[1\] has a position without a valid lat and lon/);
+  assert.throws(load(win({ lat: 95, lon: -75 })), /valid lat and lon/);
+  // The committed fleet loads
+  assert.doesNotThrow(load(WEEKEND.hours));
 });

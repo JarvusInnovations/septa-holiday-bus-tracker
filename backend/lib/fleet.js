@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGame } from './game-config.js';
-import { localDateString } from './time.js';
+import { localDateString, zonedTimeToMs } from './time.js';
 import { distanceMeters } from './geo.js';
 
 // A vehicle reporting from farther than this from its display position is
@@ -81,15 +81,53 @@ function parseDate(raw, what) {
   return value;
 }
 
+function validLatLon(lat, lon) {
+  return typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
+
+function parseClock(raw, what) {
+  const value = String(raw);
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+    throw new Error(`${what} "${value}" is not a time of day (use HH:MM, 24-hour)`);
+  }
+  return [Number(match[1]), Number(match[2])];
+}
+
+/**
+ * One window of display hours: a Philadelphia date and wall-clock times,
+ * from included, until excluded, with an optional position of its own.
+ */
+function parseHoursWindow(raw, id, index) {
+  const what = `fleet vehicle ${id} display hours[${index}]`;
+  if (raw == null || typeof raw !== 'object') throw new Error(`${what} is not an object with date, from and until`);
+  const date = parseDate(raw.date, `${what} date`);
+  const [year, month, day] = date.split('-').map(Number);
+  const [fromH, fromM] = parseClock(raw.from, `${what} from`);
+  const [untilH, untilM] = parseClock(raw.until, `${what} until`);
+  const startMs = zonedTimeToMs(year, month, day, fromH, fromM);
+  const endMs = zonedTimeToMs(year, month, day, untilH, untilM);
+  if (!(endMs > startMs)) throw new Error(`${what} until ${raw.until} is not after from ${raw.from}`);
+  const window = { date, from: String(raw.from), until: String(raw.until), startMs, endMs, latitude: null, longitude: null };
+  if (raw.lat != null || raw.lon != null) {
+    if (!validLatLon(raw.lat, raw.lon)) throw new Error(`${what} has a position without a valid lat and lon`);
+    window.latitude = raw.lat;
+    window.longitude = raw.lon;
+  }
+  return window;
+}
+
 /**
  * Where a vehicle stands on display, such as a bus parked at LOVE Park, and
- * the days it is there (Philadelphia dates, both included; either may be
- * left out). See snapToDisplay for when it is used.
+ * when it is there: Philadelphia dates (both included; either may be left
+ * out) and, optionally, hours (windows of wall-clock time on given dates,
+ * each of which may carry its own position). See snapToDisplay for when it
+ * is used.
  */
 function parseDisplay(raw, id) {
   if (raw == null) return null;
   const { lat, lon } = raw;
-  if (typeof lat !== 'number' || typeof lon !== 'number' || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+  if (!validLatLon(lat, lon)) {
     throw new Error(`fleet vehicle ${id} has a display position without a valid lat and lon`);
   }
   const from = raw.from == null ? null : parseDate(raw.from, `fleet vehicle ${id} display from`);
@@ -101,22 +139,38 @@ function parseDisplay(raw, id) {
   if (typeof radius !== 'number' || !(radius > 0)) {
     throw new Error(`fleet vehicle ${id} has a display radius that is not a positive number of meters`);
   }
-  return { latitude: lat, longitude: lon, from, until, radiusMeters: radius };
+  let hours = null;
+  if (raw.hours != null) {
+    if (!Array.isArray(raw.hours) || raw.hours.length === 0) {
+      throw new Error(`fleet vehicle ${id} has display hours that are not a list of windows`);
+    }
+    hours = raw.hours.map((w, i) => parseHoursWindow(w, id, i));
+  }
+  return { latitude: lat, longitude: lon, from, until, hours, radiusMeters: radius };
 }
 
-/** A vehicle's display position if it is active at a moment, else null. */
+/**
+ * A vehicle's display position if it is active at a moment, else null. With
+ * hours, it is active only inside one of its windows (and inside its dates,
+ * when those are given too), and a window's own position replaces the
+ * block's.
+ */
 export function activeDisplay(vehicle, ms) {
   const display = vehicle?.display;
   if (!display) return null;
   const day = localDateString(ms);
   if (display.from && day < display.from.replaceAll('-', '')) return null;
   if (display.until && day > display.until.replaceAll('-', '')) return null;
-  return display;
+  if (!display.hours) return display;
+  const window = display.hours.find((w) => ms >= w.startMs && ms < w.endMs);
+  if (!window) return null;
+  if (window.latitude == null) return display;
+  return { ...display, latitude: window.latitude, longitude: window.longitude };
 }
 
 /**
  * The display position a vehicle snaps to at a moment, or null. It snaps only
- * when both hold: the moment is inside the display's dates, and the vehicle
+ * when both hold: the display is active (activeDisplay), and the vehicle
  * is either not reporting a current position or reporting one within the
  * display's radius. A vehicle reporting from farther away is where it says.
  *

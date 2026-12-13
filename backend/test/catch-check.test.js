@@ -354,3 +354,49 @@ test('outside the display window nothing snaps, however close the bus is', () =>
   // Silent on December 14: nowhere, so nothing to catch
   assert.deepEqual(checkDisplay({}, dec14), { result: 'none', nearest: null, radiusM: 150 });
 });
+
+test('with display hours, a photo outside them is checked on the real track, at night as on any day', () => {
+  const sunday = at(0, 300);
+  const fleet = parseFleet({
+    vehicles: [
+      {
+        id: '3230',
+        ridesFrom: '2026-12-21',
+        display: {
+          lat: LOVE.latitude,
+          lon: LOVE.longitude,
+          from: '2026-12-12',
+          until: '2026-12-13',
+          hours: [
+            { date: '2026-12-12', from: '11:00', until: '19:00' },
+            { date: '2026-12-13', from: '11:00', until: '15:00', lat: sunday.latitude, lon: sunday.longitude },
+          ],
+        },
+      },
+    ],
+  }).vehicles;
+  const checkAt = (tracks, takenAt) =>
+    checkCatch({
+      location: rider(0, 0, { takenAtMs: takenAt }),
+      nowMs: takenAt + 30 * SEC,
+      game: DISPLAY_GAME,
+      vehicles: fleet,
+      tracks: new Map(Object.entries(tracks)),
+      caught: new Set(),
+    });
+  const sat = (time) => Date.parse(`2026-12-12T${time}:00-05:00`);
+
+  // Inside Saturday's hours, silent: checked at the LOVE Park spot, a stamp
+  assert.deepEqual(checkAt({}, sat('18:59')), { result: 'caught', vehicleId: '3230', kind: 'display', distanceM: 100, routeId: null });
+  // A minute before and a minute after, and at night: the silent bus is nowhere, so nothing matches
+  for (const t of [sat('10:59'), sat('19:00'), sat('19:01'), sat('22:30')]) {
+    assert.deepEqual(checkAt({}, t), { result: 'none', nearest: null, radiusM: 150 });
+  }
+  // At night, a bus that drove home and reports from its depot is checked there
+  const night = sat('22:30');
+  const home = { 3230: [stay(8000, 0, night - HOUR, night + MIN, { onTrip: false })] };
+  assert.deepEqual(checkAt(home, night), { result: 'none', nearest: { vehicleId: '3230', distanceM: 8000 }, radiusM: 150 });
+  // Sunday's window uses Sunday's spot, 300 m north of the rider: too far to catch from here
+  const sun = Date.parse('2026-12-13T12:00:00-05:00');
+  assert.deepEqual(checkAt({}, sun), { result: 'none', nearest: { vehicleId: '3230', distanceM: 300 }, radiusM: 150 });
+});
