@@ -26,6 +26,7 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "image-sdf": "^1.0.4",
+    "qrcode": "^1.5.4",
     "vite": "^7.2.4"
   }
 }
