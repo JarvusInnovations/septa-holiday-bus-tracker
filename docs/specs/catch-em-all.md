@@ -154,14 +154,23 @@ A vehicle with a `ridesFrom` date is not carrying riders yet. A photo matched to
 
 ### Display positions
 
-A bus on display may be switched off, or may report a position some way from where it actually stands. A vehicle in `fleet.json` can carry a display position: the exact spot it is parked, and the dates it is there.
+A bus on display may be switched off, or may report a position some way from where it actually stands. A vehicle in `fleet.json` can carry a display position: the exact spot it is parked, and when it is there.
+
+When it is there is given by dates, by hours, or both:
+
+- **Dates** (`from` and `until`, Philadelphia days, both included; either may be left out).
+- **Hours**: a list of windows, each a Philadelphia date with a wall-clock `from` and `until` (`HH:MM`, 24-hour). A window runs from `from` up to, not including, `until`. The buses leave LOVE Park each night and come back in the morning, so the display holds only during the event's hours.
+
+A display is **active** at a moment when the moment is inside its dates (if given) and inside one of its windows (if it has hours). A display with no hours is active all day on its dates, as before.
+
+A window can carry its own `lat` and `lon`, which replace the block's position for that window only. The buses may come back in a different order each morning, so each day's spots can be recaptured without touching the day before.
 
 A vehicle snaps to its display position only when both hold:
 
-- the time is inside the display's dates (`from` and `until`, Philadelphia days, both included), and
+- the display is active, and
 - the vehicle's latest reported position is within a radius of the display position (a setting, 300 meters by default), or the vehicle is not reporting a current position at all.
 
-A bus inside the dates but reporting from farther away (driving in, driving home, moved elsewhere) is shown and checked at its real reported position. Outside the dates nothing snaps, however close the bus is.
+A bus with an active display but reporting from farther away (driving in, driving home, moved elsewhere) is shown and checked at its real reported position. When the display is not active, at night or on a day with no window, nothing snaps, however close the bus is. The vehicle is then exactly where its feed says, or not reporting, as if it had no display position. A photo taken at LOVE Park at night matches a bus only if the bus is really there by its own reports.
 
 While a vehicle is snapped, the map shows it at its display position, as parked. The catch check follows the same rule, evaluated at the photo's time: when the rule held then, the display position is the vehicle's location for the whole window; otherwise its real track is used.
 
@@ -288,10 +297,23 @@ The stamp's label is `displayStampLabel`, "Met at LOVE Park" by default.
 A vehicle's display position is set on the vehicle:
 
 ```json
-{ "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
+{
+  "id": "3230",
+  "ridesFrom": "2026-12-21",
+  "display": {
+    "lat": 39.9542,
+    "lon": -75.1656,
+    "from": "2026-12-12",
+    "until": "2026-12-13",
+    "hours": [
+      { "date": "2026-12-12", "from": "11:00", "until": "19:00" },
+      { "date": "2026-12-13", "from": "11:00", "until": "15:00", "lat": 39.9539, "lon": -75.1651 }
+    ]
+  }
+}
 ```
 
-`from` and `until` are Philadelphia dates and include both days; either can be left out. `radius` (meters, default 300) is how close a reporting vehicle must be to snap.
+`from` and `until` are Philadelphia dates and include both days; either can be left out. `hours` is optional: each window is a Philadelphia date and wall-clock times, `until` not included, with an optional `lat` and `lon` for that window. A bad date, a bad time or an `until` not after `from` fails the fleet load. `radius` (meters, default 300) is how close a reporting vehicle must be to snap.
 
 With no `game` block, the game is off and the tracker behaves as it does today. With `startsAt` set to `null` the game is off too, but the tracker already records position history, so that the first catches can be checked. Whether riders see the game is the separate `GAME_PUBLIC` switch (decision 11). The other numbers in [Checking a catch](#checking-a-catch) are settings with defaults, and can be set in the same block.
 
