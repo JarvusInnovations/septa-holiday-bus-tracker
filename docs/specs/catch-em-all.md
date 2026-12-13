@@ -234,6 +234,14 @@ The tracker team runs the game, so SEPTA's lawyers do not review the rules. The 
 
 Photos are not shown to other riders in version 1. The rider who took a photo sees it. The tracker team can see every photo, and looks at winners' photos to check them. SEPTA gets a rider's photos only when that rider left the photo permission box ticked, and then without a name, an email address or a location. A public gallery would need someone to review photos first, since they will often include other people; the same holds for any photo SEPTA chooses to use.
 
+### The crew page
+
+The crews standing with the buses get a page of their own at `/crew`, reachable only by direct link: nothing on the site links to it, and it asks search engines not to index it (`noindex` in the page and an `X-Robots-Tag` header). It is plain and light, for a phone held in one hand, with no map:
+
+- A large QR code for the site (`https://festibuses.septa.mobi/`), black on white with a quiet zone, drawn at build time into the page, with the address in text under it. Tapping it shows it full screen on white, to hold up to a guest.
+- A cheat sheet the crew can read out: what the game is, how a guest plays, its two legs (display stamps now, road catches from December 21), what they can win and until when, all as the rules state them. A line for the crew says that after the contest they get access to the photos guests took of their bus, from guests who left "SEPTA may use my photos" ticked.
+- A tally: real catches per vehicle (display stamps and road catches together; test catches and choices still waiting never count), most first, with a total and when it was counted. It refreshes about once a minute. It carries counts only, nothing about any player.
+
 ## Technical design
 
 ### Storage
@@ -275,6 +283,7 @@ The server finds its storage from the environment: `GAME_BUCKET` names the bucke
 | `GET /api/game/photos/:id` | The caller's own photo, or its thumbnail, for a catch or a catch waiting on a choice |
 | `POST /api/game/save` | Attach an email address. Version 1 stores it and sends nothing |
 | `POST /api/game/permission` | Change the photo permission |
+| `GET /api/crew/tally` | For the crew page: real catches per fleet vehicle (`count`, split into `stamps` and `road`), most first, and a `total`. Counts only, no player data. Counted from the catch object listing, remembering each real catch once read (they are create-only), and cached for 30 seconds and shared by concurrent requests |
 
 The caller is the player whose token is sent in the `Authorization` header. Requests are rate-limited per player and per network address.
 

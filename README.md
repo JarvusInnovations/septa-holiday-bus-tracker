@@ -218,6 +218,10 @@ node bin/standings.js --remove-catch <player key>/<id>    # remove a catch whose
 
 It lists the bucket's players and catches, ranks riders with an email address by road catches, draws at random within ties, writes the order once to `standings/order.json`, and prints it with the winners' email addresses and photo objects to review. `--remove-catch` takes a catch as printed (for example `3f9a…e1/9902-road`), deletes it and its photos, notes the removal in the order, and works the order out again with the same draws. It sends no email: the winners are emailed by hand.
 
+### Crew page
+
+`/crew` is a page for the crews standing with the buses, shared by direct link only (nothing links to it, and it is marked `noindex`). It shows a large QR code for `https://festibuses.septa.mobi/` (tap for full screen), a cheat sheet of the game's rules to read out, and a tally of catches per vehicle from `GET /api/crew/tally`, refreshed about once a minute. The tally is counts only, cached on the server for 30 seconds. The QR code is drawn at build time (`frontend/src/crew/siteQr.js`, used by `vite.config.js`). The cheat sheet's dates and rules are written into `frontend/crew.html`: if the rules change, change them there too.
+
 ## What the Map Shows
 
 Each vehicle in the fleet is in one of four states:

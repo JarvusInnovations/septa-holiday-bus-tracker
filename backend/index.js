@@ -10,6 +10,7 @@ import { startGtfsRefresh } from './lib/gtfs-refresh.js';
 import { startPolling, getFeedAgeSeconds } from './lib/bus-positions.js';
 import mapDataRoute from './routes/map-data.js';
 import gameRoutes from './routes/game.js';
+import crewRoutes from './routes/crew.js';
 import { startGame, closeGame } from './lib/game-runtime.js';
 import { StorageNotConfiguredError } from './lib/storage/index.js';
 
@@ -37,6 +38,9 @@ if (existsSync(publicDir)) {
     prefix: '/',
   });
 }
+
+// The crew page (/crew, by direct link only) and its catch tally
+fastify.register(crewRoutes, { publicDir: existsSync(publicDir) ? publicDir : null });
 
 // Always 200 while the process is up: restarting the pod can't fix a SEPTA
 // outage, so feed problems are reported here rather than failing the probe
