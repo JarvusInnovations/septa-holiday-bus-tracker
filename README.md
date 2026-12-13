@@ -106,13 +106,29 @@ To show a banner on the map (for example on a night when the whole fleet is on d
 A vehicle parked on display (such as a bus at LOVE Park) can be given the exact spot it stands, so the map and the game place it there:
 
 ```json
-{ "id": "3230", "ridesFrom": "2026-12-21", "display": { "lat": 39.9542, "lon": -75.1656, "from": "2026-12-12", "until": "2026-12-13" } }
+{
+  "id": "3230",
+  "ridesFrom": "2026-12-21",
+  "display": {
+    "lat": 39.9542,
+    "lon": -75.1656,
+    "from": "2026-12-12",
+    "until": "2026-12-13",
+    "hours": [
+      { "date": "2026-12-12", "from": "11:00", "until": "19:00" },
+      { "date": "2026-12-13", "from": "11:00", "until": "15:00", "lat": 39.9539, "lon": -75.1651 }
+    ]
+  }
+}
 ```
 
 - `lat` and `lon` are required. `from` and `until` are Philadelphia dates and include both days; leave either out for no limit that way.
+- `hours` is optional: a list of windows, each a Philadelphia `date` with wall-clock `from` and `until` (`HH:MM`, 24-hour). A window starts at `from` and ends just before `until`. With `hours`, the display applies only inside a window (and inside `from`/`until` too, when those are given). Without it, the display applies all day on its dates.
+- A window's own `lat` and `lon` are optional and replace the block's position for that window only. Use them when the buses park in a different order on a later day: add the new spots to that day's window and leave the earlier days alone.
 - `radius` is optional: meters, 300 by default.
+- A bad date, a bad time, or an `until` that is not after `from` fails the fleet load with a message naming the vehicle and the window.
 
-A vehicle snaps to its display position only when both hold: the time is inside the display's dates, and the vehicle is either not reporting a current position or reporting one within `radius` of the display position. While snapped it is shown there as parked. A vehicle inside the dates but reporting from farther away (driving in, driving home, moved elsewhere) is shown where it really is, and outside the dates nothing snaps, however close it is. Festibus Spotter's catch check uses the same rule at the time a photo was taken. Adding or changing a display position is a fleet.json change only.
+A vehicle snaps to its display position only when both hold: the display applies at that moment (inside its dates, and inside a window if it has hours), and the vehicle is either not reporting a current position or reporting one within `radius` of the display position. While snapped it is shown there as parked. A vehicle reporting from farther away (driving in, driving home, moved elsewhere) is shown where it really is. Outside the dates or the hours nothing snaps, however close it is: the vehicle is shown where its feed says, or as not reporting, just like a vehicle with no display position. Festibus Spotter's catch check uses the same rule at the time a photo was taken. Adding or changing a display position is a fleet.json change only.
 
 ## Festibus Spotter (the photo game)
 
