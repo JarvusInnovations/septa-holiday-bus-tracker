@@ -43,31 +43,6 @@
       }
     },
     {
-      "id": "3416",
-      "type": "bus",
-      "district": "Allegheny",
-      "name": "SpongeBob Christmas",
-      "color": "#ffe14d",
-      "ridesFrom": "2026-12-21",
-      "tag": {
-        "text": "SpongeBob",
-        "bg": "#ffe14d",
-        "fg": "#6b3e1e",
-        "border": "#6b3e1e"
-      },
-      "display": {
-        "lat": 39.9539967,
-        "lon": -75.1651246,
-        "from": "2026-12-12",
-        "until": "2026-12-13",
-        "radius": 100000,
-        "hours": [
-          { "date": "2026-12-12", "from": "11:00", "until": "19:00" },
-          { "date": "2026-12-13", "from": "11:00", "until": "15:00", "lat": 39.954014, "lon": -75.1651073 }
-        ]
-      }
-    },
-    {
       "id": "3019",
       "type": "bus",
       "district": "Callowhill",

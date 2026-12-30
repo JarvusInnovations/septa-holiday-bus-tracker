@@ -65,15 +65,19 @@ function playerView(player) {
   return player && { email: player.email, photoPermission: player.photoPermission };
 }
 
-// Test catches are shown in the collection but never counted
+// Test catches are shown in the collection but never counted. A catch of a
+// vehicle that has since left the fleet still counts, as it does in the
+// standings; a rider who caught one on the road has it in their total too, so
+// the count never passes the total.
 function progressOf(catches, fleet) {
-  const ids = new Set(fleet.vehicles.map((v) => v.id));
-  const real = catches.filter((c) => !c.test && ids.has(c.vehicleId));
+  const real = catches.filter((c) => !c.test);
+  const road = real.filter((c) => c.kind === 'road');
+  const catchable = new Set([...fleet.vehicles.map((v) => v.id), ...road.map((c) => c.vehicleId)]);
   return {
-    road: real.filter((c) => c.kind === 'road').length,
+    road: road.length,
     display: real.filter((c) => c.kind === 'display').length,
     test: catches.filter((c) => c.test).length,
-    total: fleet.vehicles.length,
+    total: catchable.size,
   };
 }
 

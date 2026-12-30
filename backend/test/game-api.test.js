@@ -387,3 +387,58 @@ test('a tester can move one vehicle for their own catch check; it makes a test c
   const again = await submit(token, { photo: await photoAt(-125) });
   assert.equal(again.json().result, 'already_caught');
 });
+
+test('catches of a vehicle that has left the fleet still count, and it can no longer be caught', async () => {
+  const { hashToken } = await import('../lib/players.js');
+  const { countedCatches } = await import('../lib/standings.js');
+  const { token } = (await start()).json();
+  const key = hashToken(token);
+  const collection = async () => {
+    const res = await app.inject({ url: '/api/game', headers: auth(token) });
+    assert.equal(res.statusCode, 200);
+    return res.json();
+  };
+
+  // 3416 isn't in the fleet file; these were caught while it was
+  const image = await photoAt(0);
+  const photos = { full: image, thumb: image };
+  const base = { takenAt: T, submittedAt: T, ...HERE, source: 'photo', accuracyM: null, distanceM: 20, routeId: null };
+  await store.addCatch(key, { ...base, vehicleId: '3416', kind: 'display' }, photos);
+  assert.deepEqual((await collection()).progress, { road: 0, display: 1, test: 0, total: 4 });
+  await store.addCatch(key, { ...base, vehicleId: '3416', kind: 'road' }, photos);
+
+  const held = await collection();
+  assert.deepEqual(held.catches.map((c) => c.id).sort(), ['3416-display', '3416-road']);
+  assert.deepEqual(held.progress, { road: 1, display: 1, test: 0, total: 5 });
+  assert.equal((await app.inject({ url: '/api/game/photos/3416-road', headers: auth(token) })).statusCode, 200);
+
+  // A new catch adds to it, and the count shown is the one the standings use
+  const next = await submit(token, { photo: await photoAt(-130) });
+  assert.equal(next.json().catch.vehicleId, '3230');
+  assert.deepEqual(next.json().progress, { road: 2, display: 1, test: 0, total: 5 });
+  assert.equal(countedCatches(await store.catchesFor(key), Date.parse(GAME.endsAt)), 2);
+
+  // A photo that was already waiting on a choice can still be settled as it
+  const other = (await start()).json().token;
+  const pending = await store.addPending(
+    hashToken(other),
+    { ...base, candidates: [{ vehicleId: '3416', kind: 'road', distanceM: 20, routeId: null }, { vehicleId: '9027', kind: 'road', distanceM: 40, routeId: null }] },
+    photos
+  );
+  const settled = await app.inject({
+    method: 'POST',
+    url: `/api/game/catches/${pending.id}/choose`,
+    payload: { vehicleId: '3416' },
+    headers: auth(other),
+  });
+  assert.equal(settled.json().result, 'caught');
+  assert.deepEqual(settled.json().progress, { road: 1, display: 0, test: 0, total: 5 });
+
+  // Parked right beside the rider, it is not offered any more
+  history.merge('3416', [
+    { firstAt: T - 30 * MIN, lastAt: NOW, latitude: north(1000), longitude: HERE.longitude, onTrip: false, routeId: null },
+  ]);
+  const miss = await submit(token, { photo: await photoAt(1000) });
+  assert.equal(miss.json().result, 'none');
+  assert.notEqual(miss.json().nearest.vehicleId, '3416');
+});
